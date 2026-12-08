@@ -75,6 +75,7 @@ export type IrodoriExpressionContext = {
   /** Guidance is applicable; actual speech authorization still belongs to delivery. */
   speechEligible: boolean;
   structuredDelivery?: boolean;
+  expressionVersion?: 4 | 5;
 };
 
 /** Pure prompt builder: host owns routing, preferences and delivery eligibility. */
@@ -83,6 +84,7 @@ export function buildIrodoriExpressionPrompt(context: IrodoriExpressionContext):
   if (context.provider !== "irodori"
       && !(context.provider === "speech-cpp" && isIrodoriModel(context.model))) return undefined;
   if (context.provider === "irodori" && context.model && !isIrodoriModel(context.model)) return undefined;
+  if (context.expressionVersion === 5 && context.provider !== "irodori") return undefined;
   const limit = Math.max(1, Math.floor(context.maxLength));
   if (!Number.isFinite(limit)) return undefined;
   return [
@@ -92,14 +94,18 @@ export function buildIrodoriExpressionPrompt(context: IrodoriExpressionContext):
       : "Follow the host delivery route, never select or change it. If the host requires structured/message-tool delivery, put the spoken version in its existing voiceText field and never put TTS tags in message text. Only on an inline-reply route that supports TTS directives, generate one [[tts:text]]...[[/tts:text]] block alongside the visible reply. Never use both forms. If the route is unclear, omit audio-only text.",
     "Keep the displayed reply unchanged. Preserve the spoken wording, facts, numbers, names, negation and conditions; add expression annotations, not new claims or a different answer.",
     `Keep the complete spoken version, including annotations, within ${limit} characters. Do not silently drop important content to fit.`,
+    ...(context.expressionVersion === 5 ? [
+      "Use Irodori v5 inline free-form English delivery tags such as [calm, matter-of-fact] and [soft breathy giggle], or balanced scoped tags <whisper>, <emphasis>, <soft>, <fast>, <slow>, <stress>, <forceful> around the affected text. Use sparingly and preserve user-supplied tags. Do not use emoji as speech controls.",
+    ] : [
     "Choose context-appropriate annotations from ALL 45 entries below, not a fixed handful. Include emotion, delivery, tempo, nonverbal sounds or effects when appropriate; do not force a cheerful tone. Plain passages may remain unannotated. No random selection, quotas or effect stuffing.",
     "Use single annotations on the same line as the spoken words. Keep emoji Unicode sequences intact. Avoid adjacent repeated emoji and emoji-only lines: host speech normalization may remove them.",
     "Honor an explicitly supplied spoken script and annotations without reinterpreting them or adding duplicates. The additional upstream annotations with undocumented meanings must be preserved if supplied, but not selected by guessing their meanings.",
+    "Irodori annotation meanings:",
+    ...IRODORI_EXPRESSIONS.map(([emoji, meaning]) => `${emoji}: ${meaning}`),
+    ]),
     "Do not enable TTS, change its provider/model/voice, emit Qwen instructions, or apply these controls to non-Irodori models. If speech is not authorized, omit the audio-only text; these instructions do not grant speech permission.",
     context.auto === "tagged"
       ? "Tagged mode: adding the block itself triggers speech. Add it only when the conversation actually calls for a spoken reply, never merely because this guide is present."
       : "Follow the host voice-delivery conditions for this turn, including inbound-only mode.",
-    "Irodori annotation meanings:",
-    ...IRODORI_EXPRESSIONS.map(([emoji, meaning]) => `${emoji}: ${meaning}`),
   ].join("\n");
 }

@@ -52,7 +52,9 @@ export function registerIrodoriExpressionHook(api) {
             const context = readContext(raw);
             if (!context)
                 return;
-            const hint = buildIrodoriExpressionPrompt(context);
+            const hint = buildIrodoriExpressionPrompt({ ...context,
+                expressionVersion: context.provider === "irodori" && api.pluginConfig?.irodoriExpressionVersion === 5 ? 5 : 4,
+            });
             return hint ? { appendSystemContext: hint } : undefined;
         }
         catch {

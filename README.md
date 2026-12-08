@@ -43,13 +43,39 @@ provider IDは `irodori` と `speech-cpp`。どちらも `POST /v1/audio/speech`
 
 `irodori` は作者提供の別プロジェクト [Irodori-TTS-Server](https://github.com/Aratako/Irodori-TTS-Server) 用で、GradioのURLではありません。学習後の `irodori export` は参照/embedding/LoRAを含む設定案を出します。APIサーバーにも同じ基盤checkpointと参照ファイルが必要です。認証がある場合はprovider設定の `apiKey` に対応します。
 
+### Irodori-TTS v5 Server
+
+v5サーバーはv4以前のcheckpointを読み込めない。v4サーバーとspeech.cppは従来設定のまま使い、v5サーバーに切り替える場合だけ `tts.providers.irodori` に次のように設定する。`model` はサーバーのAPI名で、checkpoint名とは別。
+
+```json
+{
+  "baseUrl": "http://127.0.0.1:8088",
+  "model": "irodori-tts",
+  "voice": "none",
+  "irodoriApiVersion": 5,
+  "irodori": {
+    "ref_wav": "/server/voices/ref.wav",
+    "style_caption": "穏やかに話す",
+    "cfg_scale_tag": 5,
+    "max_seconds": 60
+  }
+}
+```
+
+`voice_caption` は声そのものの指定なので参照音声または登録済み参照ボイスと併用できない。参照声を使う場合は `style_caption` と本文のタグを組み合わせる。音声と文字起こしを引き継ぐ場合は `irodori.original_text` と `irodori.continuation_wav` (または `continuation_latent`) を設定し、本文には続きだけを書く。先行音声と生成部分は合わせて60秒の枠を共有する。パスはサーバープロセスから見えるパス。v5では旧 `caption` / `cfg_scale_caption` / `max_caption_len` / `cfg_scale` を送れない。ホストからの汎用 `caption` 上書きはv5では `style_caption` として送る。
+
+制作CLIの `irodori audition` と `irodori export` も `--version 5` でv5形式を選べる。v5での学習は未検証のため実行を受け付けない。
+
+音声用の表現ガイドを有効にしている場合、プラグイン設定 `irodoriExpressionVersion: 5` も指定する。v5では `[calm, matter-of-fact]` や `<whisper>...</whisper>` を使い、旧絵文字制御を選ばない。この設定はIrodori Serverだけに適用し、speech.cppのv4表現は変えない。Serverのタグ処理と音声継続の詳細は [v5対応コミット](https://github.com/Aratako/Irodori-TTS-Server/commit/a469e35)、モデルの仕様は [v5 Small](https://huggingface.co/Aratako/Irodori-TTS-v5-Small) を参照。
+
+
 speech.cppは `speech serve` でAPIを提供し、登録声は `/v1/models` から確認します。GUIでモデルを切り替えた後は声と設定を再確認してください。Python用の埋め込み/LoRAとspeech.cpp用 `voice.gguf` の相互変換はこのプラグインにはありません。
 
 現時点の両providerは完成したWAVを返します。ストリーミング再生や、モデル自体の音質・読みの改善を保証する実装ではありません。
 
 ## Irodoriの絵文字付き音声専用本文
 
-`plugins.entries.style-bert-vits2-bridge.config.irodoriExpressiveText: true` で、返答を作るLLMへIrodori専用の表現ガイドを渡せます。表示文はそのまま、hostの配信方式に従って音声用の `[[tts:text]]` またはstructured配信の `voiceText` にだけ注釈を付ける方式です。公式の意味付き45種すべてを候補にし、明示入力は追加11種も含む56種を保持します。別LLMへの再生成リクエストはありません。
+`plugins.entries.style-bert-vits2-bridge.config.irodoriExpressiveText: true` で、返答を作るLLMへIrodori専用の表現ガイドを渡せます。表示文はそのまま、hostの配信方式に従って音声用の `[[tts:text]]` またはstructured配信の `voiceText` にだけ注釈を付ける方式です。v4では公式の意味付き45種すべてを候補にし、明示入力は追加11種も含む56種を保持します。v5では上記の設定でタグ形式へ切り替えます。別LLMへの再生成リクエストはありません。
 
 **既定OFF。ホスト側の `api.runtime.tts.prepareSpeechPromptContext` と `hooks.allowConversationAccess` が必要です。公開済み2026.11.1にもこのhost APIがないため、[同梱の接続パッチ](doc/patches/openclaw-speech-prompt-context.patch) が必要です。** APIがない場合は警告して通常の合成を続け、稼働済みとは扱いません。
 

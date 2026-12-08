@@ -14,6 +14,7 @@ export type IrodoriExpressionContext = {
     /** Guidance is applicable; actual speech authorization still belongs to delivery. */
     speechEligible: boolean;
     structuredDelivery?: boolean;
+    expressionVersion?: 4 | 5;
 };
 /** Pure prompt builder: host owns routing, preferences and delivery eligibility. */
 export declare function buildIrodoriExpressionPrompt(context: IrodoriExpressionContext): string | undefined;

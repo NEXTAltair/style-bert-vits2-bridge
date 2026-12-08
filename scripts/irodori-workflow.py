@@ -220,15 +220,25 @@ def reference_options(profile: dict) -> tuple[list[str], dict]:
     return ["--ref-wavs", *files], {"ref_wavs": files}
 
 
-def inference_command(root: Path, python: str, profile: dict, text: str, output: Path, seed: int) -> list[str]:
+def inference_command(root: Path, python: str, profile: dict, text: str, output: Path, seed: int, version: int = 4) -> list[str]:
     if not text.strip():
         raise ValueError("Synthesis text must not be empty")
     model = profile["model"]
     ref_args, _ = reference_options(profile)
     command = [python, str(root / "infer.py"), "--checkpoint" if model["source"] == "local" else "--hf-checkpoint", model["value"],
-               "--text", text, "--output-wav", str(output), "--seed", str(seed), "--duration-scale", str(1.0 / profile["speed"]), *ref_args]
-    if profile["caption"]:
-        command.extend(["--caption", profile["caption"]])
+               "--text", text, "--output-wav", str(output), "--seed", str(seed)]
+    if version == 4:
+        command.extend(["--duration-scale", str(1.0 / profile["speed"]), *ref_args])
+        if profile["caption"]:
+            command.extend(["--caption", profile["caption"]])
+    else:
+        command.extend(["--duration-scale", str(1.0 / profile["speed"])])
+        if profile.get("refEmbed"):
+            command.extend(["--ref-embed", profile["refEmbed"]])
+        else:
+            command.extend(["--ref-wavs", *(asset["path"] for asset in profile["assets"])])
+        if profile["caption"]:
+            command.extend(["--style-caption", profile["caption"]])
     if profile.get("loraAdapter"):
         command.extend(["--lora-adapter", profile["loraAdapter"]])
     return command
@@ -526,7 +536,7 @@ def audition(args) -> dict:
         for label, file, profile in profiles:
             name = f"{label}_{index:02d}.wav"
             output = dest / name
-            commands.append(inference_command(root, python, profile, text, output, args.seed))
+            commands.append(inference_command(root, python, profile, text, output, args.seed, args.version))
             samples.append({"id": name[:-4], "profilePath": file, "text": text, "seed": args.seed, "path": str(output), "decision": "pending"})
     plan = {"operation": "audition", "outputDir": str(dest), "commands": commands, "samples": samples,
             "progressDir": str(dest / "progress"), "stallTimeout": args.stall_timeout}
@@ -600,6 +610,8 @@ def transcribe_local(file: Path, url: str) -> str:
 
 
 def training(args) -> dict:
+    if args.version == 5:
+        raise ValueError("Irodori v5 training is not enabled: upstream v5 recipe and artifact compatibility have not been verified")
     root, python = runtime(args)
     profile = read_profile(args.profile)
     if args.steps < 1 or args.batch_size < 1:
@@ -703,7 +715,14 @@ def export_config(args) -> dict:
     options["caption"] = profile["caption"]
     if profile.get("loraAdapter"):
         options["lora_adapter"] = profile["loraAdapter"]
-    return {"provider": "irodori", "config": {"baseUrl": args.base_url, "model": "irodori-tts", "voice": "none", "speed": profile["speed"], "irodori": options},
+    if args.version == 5:
+        options.pop("caption", None)
+        if profile["caption"]:
+            options["style_caption"] = profile["caption"]
+    provider_config = {"baseUrl": args.base_url, "model": "irodori-tts", "voice": "none", "speed": profile["speed"], "irodori": options}
+    if args.version == 5:
+        provider_config["irodoriApiVersion"] = 5
+    return {"provider": "irodori", "config": provider_config,
             "baseModel": profile["model"], "requiresSameBaseCheckpoint": True, "applied": False}
 
 
@@ -731,6 +750,8 @@ def main(argv=None) -> int:
         if command in {"status", "audition", "train"}:
             sub.add_argument("--irodori-root", default=os.environ.get("IRODORI_ROOT", str(Path.home() / "src/Irodori-TTS")))
             sub.add_argument("--python", help="Python from the Irodori environment; no dependency installation")
+        if command in {"audition", "train", "export"}:
+            sub.add_argument("--version", type=int, choices=(4, 5), default=4, help="Irodori CLI/config generation (default: v4)")
         if command in {"tune", "inspect", "audition", "train", "export"}:
             sub.add_argument("--profile", required=True)
         if command in {"create", "tune"}:
