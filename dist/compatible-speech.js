@@ -119,7 +119,19 @@ export function buildCompatibleSpeechProvider(engine) {
             }
             if (typeof overrides.seed === "number" && Number.isSafeInteger(overrides.seed))
                 options.seed = overrides.seed;
-            if (engine === "irodori" && typeof overrides.caption === "string")
+            if (engine === "irodori" && config.irodoriApiVersion === 5) {
+                for (const key of ["caption", "cfg_scale_caption", "max_caption_len", "cfg_scale"]) {
+                    if (options[key] != null)
+                        throw new Error(`Irodori v5 does not support ${key}; use voice_caption and style_caption options`);
+                }
+                if (typeof overrides.caption === "string")
+                    options.style_caption = overrides.caption;
+                const hasRef = ["ref_wav", "ref_wavs", "ref_latent", "ref_latents", "ref_embed"].some((key) => options[key] != null);
+                if (string(options.voice_caption) && (hasRef || voice !== "none")) {
+                    throw new Error("Irodori v5 voice_caption cannot be combined with a reference voice");
+                }
+            }
+            else if (engine === "irodori" && typeof overrides.caption === "string")
                 options.caption = overrides.caption;
             if (engine === "speech-cpp") {
                 const instructions = string(overrides.instructions) ?? string(config.instructions);

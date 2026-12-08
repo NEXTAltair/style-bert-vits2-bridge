@@ -30,6 +30,7 @@ class WorkflowTests(unittest.TestCase):
         (self.runtime / "configs").mkdir()
         for method in ("speaker_inversion", "lora"):
             (self.runtime / "configs" / f"train_v4_small_{method}.yaml").write_text("model: {}\n")
+            (self.runtime / "configs" / f"train_v5_small_{method}.yaml").write_text("model: {}\n")
         (self.runtime / "infer.py").write_text('''import argparse, wave
 p=argparse.ArgumentParser()
 p.add_argument('--output-wav')
@@ -144,6 +145,34 @@ else:
         inference = self.call("audition", "--profile", created["profilePath"], "--plan",
                               *self.runtime_args())["commands"][0]
         self.assertEqual(inference[inference.index("--checkpoint") + 1], str(snapshot))
+
+    def test_v5_audition_uses_new_cli_names_and_v4_remains_default(self):
+        file = self.create()
+        v4 = self.call("audition", "--profile", file, "--plan", *self.runtime_args())["commands"][0]
+        v5 = self.call("audition", "--profile", file, "--plan", "--version", "5", *self.runtime_args())["commands"][0]
+        self.assertIn("--caption", v4)
+        self.assertNotIn("--voice-caption", v4)
+        self.assertIn("--style-caption", v5)
+        self.assertNotIn("--voice-caption", v5)
+        self.assertIn("--ref-wavs", v5)
+        self.assertNotIn("--caption", v5)
+
+    def test_v5_training_selects_v5_recipe(self):
+        file = self.create(local=True)
+        result = self.call("train", "--profile", file, "--version", "5", *self.runtime_args(), ok=False)
+        self.assertIn("not enabled", result["error"])
+        v4_plan = self.call("train", "--profile", file, "--plan", *self.runtime_args())
+        self.assertTrue(any("train_v4_small_speaker_inversion.yaml" in token for token in v4_plan["commands"][1]))
+
+    def test_v5_export_maps_legacy_caption_to_style_caption(self):
+        file = self.create()
+        result = self.call("export", "--profile", file, "--version", "5")
+        options = result["config"]["irodori"]
+        self.assertEqual(options["style_caption"], "近い距離感の声。")
+        self.assertNotIn("caption", options)
+        self.assertEqual(result["config"]["irodoriApiVersion"], 5)
+        v4 = self.call("export", "--profile", file)
+        self.assertNotIn("irodoriApiVersion", v4["config"])
 
     def test_speed_nan_is_rejected_without_creating_variant(self):
         file = self.create()

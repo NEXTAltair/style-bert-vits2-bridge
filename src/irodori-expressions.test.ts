@@ -51,6 +51,14 @@ describe("Irodori expression catalog", () => {
     expect(buildIrodoriExpressionPrompt({ ...context, ...patch })).toBeUndefined();
   });
 
+  it("uses v5 tags only when explicitly selected for the official server", () => {
+    const prompt = buildIrodoriExpressionPrompt({ ...context, expressionVersion: 5 })!;
+    expect(prompt).toContain("[calm, matter-of-fact]");
+    expect(prompt).toContain("<whisper>");
+    expect(prompt).not.toContain("👂:");
+    expect(buildIrodoriExpressionPrompt({ ...context, provider: "speech-cpp", model: "irodori-tts", expressionVersion: 5 })).toBeUndefined();
+  });
+
   it("keeps tagged-mode selection explicit rather than triggering every reply", () => {
     expect(buildIrodoriExpressionPrompt({ ...context, auto: "tagged" })).toContain("never merely because this guide is present");
   });

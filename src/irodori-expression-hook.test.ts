@@ -8,7 +8,7 @@ type Hook = (event: { prompt: string; messages: unknown[] }, ctx: {
   hookInvocation?: { assertActive: () => void };
 }) => Promise<{ appendSystemContext: string } | undefined>;
 const ready = { version: 1, ready: true, auto: "always", provider: "irodori", model: "irodori-tts", allowText: true, maxLength: 400 };
-function fixture(enabled = true, supported = true) {
+function fixture(enabled = true, supported = true, version: 4 | 5 = 4) {
   const prepare = vi.fn().mockResolvedValue(ready);
   const warn = vi.fn();
   const getSessionEntryAsync = vi.fn().mockResolvedValue({ ttsAuto: "tagged" });
@@ -17,7 +17,7 @@ function fixture(enabled = true, supported = true) {
   let hook: Hook | undefined;
   const on = vi.fn((name: string, handler: Hook) => { expect(name).toBe("before_prompt_build"); hook = handler; });
   // The fixture supplies only the public operations this registration uses.
-  const api = { pluginConfig: { irodoriExpressiveText: enabled }, config: {},
+  const api = { pluginConfig: { irodoriExpressiveText: enabled, irodoriExpressionVersion: version }, config: {},
     runtime: { tts: supported ? { prepareSpeechPromptContext: prepare } : {}, agent: { session: { getSessionEntryAsync, getSessionEntry } } },
     logger: { warn }, on,
   } as unknown as OpenClawPluginApi;
@@ -39,6 +39,13 @@ describe("opt-in Irodori prompt hook", () => {
     expect(f.prepare).toHaveBeenCalledWith({ cfg: {}, agentId: "main", channelId: "webchat", accountId: "example", sessionAuto: "tagged" });
     for (const [emoji, meaning] of IRODORI_EXPRESSIONS) expect(result?.appendSystemContext).toContain(`${emoji}: ${meaning}`);
     expect(result?.appendSystemContext).not.toContain("Do not read or rewrite this input");
+  });
+  it("uses v5 guidance for the server but preserves v4 guidance for speech.cpp", async () => {
+    const f = fixture(true, true, 5);
+    expect((await f.run())?.appendSystemContext).toContain("<whisper>");
+    expect((await f.run())?.appendSystemContext).not.toContain("👂:");
+    f.prepare.mockResolvedValue({ ...ready, provider: "speech-cpp", model: "irodori-tts" });
+    expect((await f.run())?.appendSystemContext).toContain("👂:");
   });
   it("does not read session state for a turn without a session key", async () => {
     const f = fixture(); expect(await f.run({ agentId: "main" })).toBeDefined();

@@ -74,6 +74,33 @@ describe("local OpenAI-compatible speech providers", () => {
     expect(result.metadata?.streaming).toBe(false);
   });
 
+  it("passes v5 tags, style, CFG and continuation without altering text", async () => {
+    const fetch = vi.fn().mockResolvedValue(new Response(new Uint8Array(wav())));
+    vi.stubGlobal("fetch", fetch);
+    await buildCompatibleSpeechProvider("irodori").synthesize(speechRequest({
+      text: "[calm] <whisper>続き</whisper>",
+      providerConfig: { baseUrl: "http://localhost:8088", irodoriApiVersion: 5,
+        irodori: { ref_wav: "/ref.wav", style_caption: "穏やかに", cfg_scale_tag: 5,
+          original_text: "前の文", continuation_wav: "/prior.wav", max_seconds: 60 } },
+    }));
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toMatchObject({
+      input: "[calm] <whisper>続き</whisper>", irodori: { ref_wav: "/ref.wav", style_caption: "穏やかに",
+        cfg_scale_tag: 5, original_text: "前の文", continuation_wav: "/prior.wav", max_seconds: 60 },
+    });
+  });
+  it("rejects a v5 speaker caption together with a reference, and obsolete options", async () => {
+    for (const irodori of [{ voice_caption: "voice", ref_wav: "/ref.wav" }, { caption: "legacy" }]) {
+      await expect(buildCompatibleSpeechProvider("irodori").synthesize(speechRequest({ text: "test",
+        providerConfig: { baseUrl: "http://localhost:8088", irodoriApiVersion: 5, irodori } }))).rejects.toThrow();
+    }
+  });
+  it("routes generic caption overrides to v5 style caption", async () => {
+    const fetch = vi.fn().mockResolvedValue(new Response(new Uint8Array(wav()))); vi.stubGlobal("fetch", fetch);
+    await buildCompatibleSpeechProvider("irodori").synthesize(speechRequest({ text: "test",
+      providerConfig: { baseUrl: "http://localhost:8088", irodoriApiVersion: 5 }, providerOverrides: { caption: "soft" } }));
+    expect(JSON.parse(fetch.mock.calls[0][1].body).irodori).toEqual({ style_caption: "soft" });
+  });
+
   it("keeps speech.cpp options top-level and never lets options replace text or format", async () => {
     const fetch = vi.fn().mockResolvedValue(new Response(new Uint8Array(wav())));
     vi.stubGlobal("fetch", fetch);
