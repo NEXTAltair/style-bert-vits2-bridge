@@ -107,6 +107,64 @@ def runtime(args) -> tuple[Path, str]:
     return root, python
 
 
+V5_CAPTIONS = ("voice_caption", "style_caption")
+V5_CFG = ("cfg_scale_tag", "cfg_scale_voice", "cfg_scale_style")
+V5_CONTINUATION = ("original_text", "continuation_wav", "continuation_latent")
+DEFAULT_MODELS = {4: "Aratako/Irodori-TTS-v4.1-Small", 5: "Aratako/Irodori-TTS-v5-Small"}
+
+
+def cli_flag(field: str) -> str:
+    return "--" + field.replace("_", "-")
+
+
+def profile_version(profile: dict, requested: int | None) -> int:
+    stored = profile.get("irodoriVersion")
+    if stored is not None and (type(stored) is not int or stored not in DEFAULT_MODELS):
+        raise ValueError("Invalid irodoriVersion in profile")
+    if stored is not None and requested is not None and stored != requested:
+        raise ValueError(f"Profile is for Irodori v{stored}, not v{requested}")
+    # Pre-v5 profiles have no version field; honor an explicit v5 selection as
+    # before, but never silently send new v5 profiles through the v4 interface.
+    return requested or stored or 4
+
+
+def validate_v5_controls(options: dict, *, has_reference: bool) -> None:
+    for field in V5_CAPTIONS:
+        if field in options and not isinstance(options[field], str):
+            raise ValueError(f"Invalid {field}: expected a string")
+    if has_reference and options.get("voice_caption", "").strip():
+        raise ValueError("voice_caption cannot be combined with reference audio or a speaker embedding")
+    for field in V5_CFG:
+        if field in options:
+            value = options[field]
+            if type(value) not in (int, float) or not math.isfinite(value) or value < 0:
+                raise ValueError(f"{field} must be finite and nonnegative")
+
+
+def supplied_v5_controls(args) -> dict:
+    return {field: value for field in V5_CAPTIONS + V5_CFG
+            if (value := getattr(args, field, None)) is not None}
+
+
+def continuation_options(args, version: int) -> dict:
+    options = {field: value for field in V5_CONTINUATION
+               if (value := getattr(args, field, None)) is not None}
+    if not options:
+        return options
+    if version != 5:
+        raise ValueError("Continuation requires Irodori v5")
+    audio = [field for field in V5_CONTINUATION[1:] if field in options]
+    if len(audio) != 1 or not options.get("original_text", "").strip():
+        raise ValueError("Continuation requires --original-text and exactly one of --continuation-wav or --continuation-latent")
+    if not options[audio[0]].strip():
+        raise ValueError(f"{cli_flag(audio[0])} must not be blank")
+    file = checkpoint_path(options[audio[0]])
+    if not file.is_file():
+        raise ValueError(f"Continuation input is not a file: {file}")
+    options[audio[0]] = str(file)
+    return options
+
+
 def read_profile(file: str | Path, *, verify: bool = True) -> dict:
     file = Path(file).expanduser().resolve()
     data = load_json(file)
@@ -114,8 +172,17 @@ def read_profile(file: str | Path, *, verify: bool = True) -> dict:
         raise ValueError(f"Not an Irodori voice profile: {file}")
     if not isinstance(data.get("model"), dict) or data["model"].get("source") not in {"local", "hf"}:
         raise ValueError(f"Invalid base model: {file}")
-    if not isinstance(data.get("assets"), list) or not data["assets"]:
+    version = profile_version(data, None)
+    if not isinstance(data.get("assets"), list):
+        raise ValueError(f"Invalid source audio list: {file}")
+    no_ref = data.get("no_ref", False)
+    if not isinstance(no_ref, bool) or (no_ref and (data["assets"] or data.get("refEmbed"))):
+        raise ValueError("no_ref cannot be combined with reference audio or a speaker embedding")
+    if not no_ref and not data["assets"]:
         raise ValueError(f"Profile has no source audio: {file}")
+    if version == 4 and (no_ref or any(field in data for field in V5_CAPTIONS + V5_CFG)):
+        raise ValueError("Profile uses v5 controls without irodoriVersion: 5")
+    validate_v5_controls(data, has_reference=not no_ref)
     if not isinstance(data.get("caption"), str):
         raise ValueError(f"Invalid caption: {file}")
     speed = data.get("speed")
@@ -142,7 +209,16 @@ def read_profile(file: str | Path, *, verify: bool = True) -> dict:
 
 def ingest(args) -> dict:
     sources: list[Path] = []
-    for raw in args.source:
+    version = args.version or 4
+    controls = supplied_v5_controls(args)
+    if version == 4 and (args.no_ref or controls):
+        raise ValueError("--no-ref and v5 caption/CFG controls require --version 5")
+    if args.no_ref and args.source:
+        raise ValueError("--no-ref cannot be combined with --source")
+    validate_v5_controls(controls, has_reference=not args.no_ref)
+    if version == 5 and args.caption is not None:
+        raise ValueError("Use --style-caption instead of --caption for v5")
+    for raw in args.source or []:
         source = Path(raw).expanduser().resolve()
         if source.is_dir():
             sources.extend(sorted(p for p in source.rglob("*") if p.is_file() and not p.is_symlink() and p.suffix.lower() in AUDIO_EXTENSIONS))
@@ -151,14 +227,14 @@ def ingest(args) -> dict:
         else:
             raise ValueError(f"Not a supported audio source: {source}")
     sources = list(dict.fromkeys(sources))
-    if not sources:
-        raise ValueError("No audio files found")
+    if not sources and not args.no_ref:
+        raise ValueError("No audio files found; supply --source or use v5 --no-ref")
     name = safe_name(args.name)
     dest = Path(args.store).expanduser().resolve() / "voices" / name
     # Resolve the source list before creating the output; never re-ingest our own copies.
     if any(dest == p or dest in p.parents for p in sources):
         raise ValueError("Output directory contains source files")
-    model = {"source": "hf", "value": args.hf_checkpoint or "Aratako/Irodori-TTS-v4.1-Small"}
+    model = {"source": "hf", "value": args.hf_checkpoint or DEFAULT_MODELS[version]}
     if args.checkpoint:
         checkpoint = checkpoint_path(args.checkpoint)
         model = {"source": "local", "value": str(checkpoint), "sha256": digest(checkpoint)}
@@ -177,10 +253,12 @@ def ingest(args) -> dict:
         sidecar = source.with_suffix(".txt")
         assets.append({"path": str(output), "source": str(source), "sourceSha256": source_sha, "sha256": digest(output), "seconds": seconds,
                        "text": sidecar.read_text(encoding="utf-8").strip() if sidecar.is_file() else None})
-    profile = {"schemaVersion": 1, "engine": "irodori", "name": name, "kind": "reference",
+    profile = {"schemaVersion": 1, "engine": "irodori", "name": name, "kind": "no-reference" if args.no_ref else "reference",
                "createdAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "model": model,
                "assets": assets, "caption": args.caption or "", "speed": 1.0,
                "totalSeconds": sum(item["seconds"] for item in assets)}
+    if version == 5:
+        profile.update(irodoriVersion=5, no_ref=args.no_ref, **controls)
     file = dest / "profile.json"
     save_new(file, profile)
     return {"profilePath": str(file), "profile": profile, "weightsTrained": False,
@@ -189,10 +267,21 @@ def ingest(args) -> dict:
 
 def tune(args) -> dict:
     profile = read_profile(args.profile)
-    if args.caption is None and args.tone is None and args.speed is None:
-        raise ValueError("Specify --caption, --tone, or --speed")
+    version = profile_version(profile, args.version)
+    controls = supplied_v5_controls(args)
+    if args.caption is None and not args.tone and args.speed is None and not controls:
+        raise ValueError("Specify a caption, --tone, --speed, or v5 CFG control")
     name = safe_name(args.name)
-    if args.caption is not None:
+    if version == 5:
+        if args.caption is not None:
+            raise ValueError("Use --style-caption instead of --caption for v5")
+        if args.tone and "style_caption" not in controls:
+            controls["style_caption"] = f"{style_caption(profile)} {TONES[args.tone]}".strip()
+        profile.update(irodoriVersion=5, **controls)
+        validate_v5_controls(profile, has_reference=not profile.get("no_ref"))
+    elif controls:
+        raise ValueError("v5 caption/CFG controls require --version 5 or a v5 profile")
+    elif args.caption is not None:
         profile["caption"] = args.caption
     elif args.tone:
         # Retain any existing identity description; delivery follows it.
@@ -211,36 +300,48 @@ def tune(args) -> dict:
     return {"profilePath": str(file), "profile": profile, "weightsTrained": False, "listeningDecision": "pending"}
 
 
-def reference_options(profile: dict) -> tuple[list[str], dict]:
+def style_caption(profile: dict) -> str:
+    # Legacy profiles had one caption; treat it only as delivery on v5.
+    return profile.get("style_caption", profile["caption"])
+
+
+def synthesis_options(profile: dict, version: int, overrides: dict) -> dict:
+    no_ref = profile.get("no_ref", False)
+    options = {}
     if profile.get("refEmbed"):
-        return ["--ref-embed", profile["refEmbed"]], {"ref_embed": profile["refEmbed"]}
-    if sum(asset["seconds"] for asset in profile["assets"]) > 120:
-        raise ValueError("Reference audio exceeds 120s. Select clips explicitly or use a trained speaker embedding; no silent truncation.")
-    files = [asset["path"] for asset in profile["assets"]]
-    return ["--ref-wavs", *files], {"ref_wavs": files}
+        options["ref_embed"] = profile["refEmbed"]
+    elif not no_ref:
+        if sum(asset["seconds"] for asset in profile["assets"]) > 120:
+            raise ValueError("Reference audio exceeds 120s. Select clips explicitly or use a trained speaker embedding; no silent truncation.")
+        options["ref_wavs"] = [asset["path"] for asset in profile["assets"]]
+    if profile.get("loraAdapter"):
+        options["lora_adapter"] = profile["loraAdapter"]
+    if version == 4:
+        if overrides or no_ref:
+            raise ValueError("Caption/CFG overrides and no-reference synthesis require Irodori v5")
+        options["caption"] = profile["caption"]
+        return options
+    controls = {field: profile[field] for field in ("voice_caption", *V5_CFG) if field in profile}
+    controls.update(style_caption=style_caption(profile))
+    controls.update(overrides)
+    validate_v5_controls(controls, has_reference=not no_ref)
+    options.update({k: v for k, v in controls.items() if not isinstance(v, str) or v.strip()})
+    if no_ref:
+        options["no_ref"] = True  # Server option; infer.py infers this from the absence of references.
+    return options
 
 
-def inference_command(root: Path, python: str, profile: dict, text: str, output: Path, seed: int, version: int = 4) -> list[str]:
+def inference_command(root: Path, python: str, profile: dict, text: str, output: Path, seed: int, options: dict) -> list[str]:
     if not text.strip():
         raise ValueError("Synthesis text must not be empty")
     model = profile["model"]
-    ref_args, _ = reference_options(profile)
     command = [python, str(root / "infer.py"), "--checkpoint" if model["source"] == "local" else "--hf-checkpoint", model["value"],
-               "--text", text, "--output-wav", str(output), "--seed", str(seed)]
-    if version == 4:
-        command.extend(["--duration-scale", str(1.0 / profile["speed"]), *ref_args])
-        if profile["caption"]:
-            command.extend(["--caption", profile["caption"]])
-    else:
-        command.extend(["--duration-scale", str(1.0 / profile["speed"])])
-        if profile.get("refEmbed"):
-            command.extend(["--ref-embed", profile["refEmbed"]])
-        else:
-            command.extend(["--ref-wavs", *(asset["path"] for asset in profile["assets"])])
-        if profile["caption"]:
-            command.extend(["--style-caption", profile["caption"]])
-    if profile.get("loraAdapter"):
-        command.extend(["--lora-adapter", profile["loraAdapter"]])
+               "--text", text, "--output-wav", str(output), "--seed", str(seed),
+               "--duration-scale", str(1.0 / profile["speed"])]
+    for field, value in options.items():
+        if field == "no_ref" or value == "":
+            continue
+        command.extend([cli_flag(field), *(value if isinstance(value, list) else [str(value)])])
     return command
 
 
@@ -520,10 +621,18 @@ def audition(args) -> dict:
     root, python = runtime(args)
     validate_stall_timeout(args.stall_timeout)
     profiles = [("A", str(Path(args.profile).expanduser().resolve()), read_profile(args.profile))]
+    version = profile_version(profiles[0][2], args.version)
+    overrides = supplied_v5_controls(args)
+    continuation = continuation_options(args, version)
     if args.candidate:
         candidate = read_profile(args.candidate)
-        if candidate["model"] != profiles[0][2]["model"] or candidate["assets"] != profiles[0][2]["assets"] or candidate.get("refEmbed") != profiles[0][2].get("refEmbed") or candidate.get("loraAdapter") != profiles[0][2].get("loraAdapter"):
-            raise ValueError("Tone comparison must keep base model, references, embedding, and LoRA fixed")
+        base = profiles[0][2]
+        if (profile_version(candidate, args.version) != version
+                or any(candidate.get(field) != base.get(field)
+                       for field in ("model", "assets", "refEmbed", "loraAdapter"))
+                or (candidate.get("voice_caption", "").strip() != base.get("voice_caption", "").strip())
+                or (candidate.get("cfg_scale_voice") != base.get("cfg_scale_voice"))):
+            raise ValueError("Tone comparison must keep the version, base model, and speaker conditioning fixed")
         profiles.append(("B", str(Path(args.candidate).expanduser().resolve()), candidate))
     texts = [args.text] if args.text is not None else TEST_TEXTS
     if args.texts:
@@ -536,7 +645,8 @@ def audition(args) -> dict:
         for label, file, profile in profiles:
             name = f"{label}_{index:02d}.wav"
             output = dest / name
-            commands.append(inference_command(root, python, profile, text, output, args.seed, args.version))
+            options = synthesis_options(profile, version, overrides) | continuation
+            commands.append(inference_command(root, python, profile, text, output, args.seed, options))
             samples.append({"id": name[:-4], "profilePath": file, "text": text, "seed": args.seed, "path": str(output), "decision": "pending"})
     plan = {"operation": "audition", "outputDir": str(dest), "commands": commands, "samples": samples,
             "progressDir": str(dest / "progress"), "stallTimeout": args.stall_timeout}
@@ -610,10 +720,11 @@ def transcribe_local(file: Path, url: str) -> str:
 
 
 def training(args) -> dict:
-    if args.version == 5:
-        raise ValueError("Irodori v5 training is not enabled: upstream v5 recipe and artifact compatibility have not been verified")
     root, python = runtime(args)
     profile = read_profile(args.profile)
+    version = profile_version(profile, args.version)
+    if profile.get("no_ref"):
+        raise ValueError("Training requires a reference profile with source audio")
     if args.steps < 1 or args.batch_size < 1:
         raise ValueError("Training steps and batch size must be positive")
     if profile.get("refEmbed") or profile.get("loraAdapter"):
@@ -623,21 +734,23 @@ def training(args) -> dict:
         raise ValueError("Training needs the local base checkpoint via --checkpoint (resolve the profile's Hugging Face base first)")
     if profile["model"]["source"] == "local" and digest(checkpoint) != profile["model"]["sha256"]:
         raise ValueError("Training checkpoint differs from the profile base model")
-    config = root / "configs" / f"train_v4_small_{'speaker_inversion' if args.method == 'speaker-inversion' else 'lora'}.yaml"
+    config = root / "configs" / f"train_v{version}_small_{'speaker_inversion' if args.method == 'speaker-inversion' else 'lora'}.yaml"
     if not config.is_file():
         raise ValueError(f"Missing upstream training configuration: {config}")
     validate_stall_timeout(args.stall_timeout)
     transcripts = transcript_map(args.transcripts)
     rows = []
+    captions = {"caption": profile["caption"]} if version == 4 else {"style_caption": style_caption(profile)}
+    caption_args = [arg for field in captions for arg in (f"{cli_flag(field)}-column", field)]
     for asset in profile["assets"]:
         text = transcripts.get(asset["path"]) or transcripts.get(asset["source"]) or asset.get("text")
-        rows.append({"audio": asset["path"], "text": text, "caption": profile["caption"], "speaker": profile["name"]})
+        rows.append({"audio": asset["path"], "text": text, "speaker": profile["name"], **captions})
     missing = [row["audio"] for row in rows if not row["text"]]
     # Short clips match upstream training limits; do not let prepare silently skip them.
     too_long = [asset["path"] for asset in profile["assets"] if asset["seconds"] > 30]
     dest = job_dir(args, "training")
     commands = [
-        [python, str(root / "prepare_manifest.py"), "--dataset", "json", "--data-files", str(dest / "source.jsonl"), "--audio-column", "audio", "--text-column", "text", "--caption-column", "caption", "--speaker-column", "speaker", "--speaker-id-prefix", profile["name"], "--output-manifest", str(dest / "train.jsonl"), "--latent-dir", str(dest / "latents"), "--device", args.device],
+        [python, str(root / "prepare_manifest.py"), "--dataset", "json", "--data-files", str(dest / "source.jsonl"), "--audio-column", "audio", "--text-column", "text", *caption_args, "--speaker-column", "speaker", "--speaker-id-prefix", profile["name"], "--output-manifest", str(dest / "train.jsonl"), "--latent-dir", str(dest / "latents"), "--device", args.device],
         [python, str(root / "train.py"), "--config", str(config), "--manifest", str(dest / "train.jsonl"), "--init-checkpoint", str(checkpoint), "--output-dir", str(dest / "checkpoints"), "--device", args.device, "--max-steps", str(args.steps), "--batch-size", str(args.batch_size), "--num-workers", "0", "--gradient-checkpointing", "--lr-scheduler", "none", "--valid-ratio", "0", "--no-wandb"],
     ]
     plan = {"operation": "training", "method": args.method, "baseCheckpoint": str(checkpoint), "baseSha256": digest(checkpoint),
@@ -680,6 +793,8 @@ def training(args) -> dict:
                                       stall_timeout=args.stall_timeout)
         receipt.setdefault("commandProgress", []).append(trained_progress)
         trained = copy.deepcopy(profile)
+        if version == 5:
+            trained["irodoriVersion"] = 5
         trained.update(kind=args.method, parentProfile=str(Path(args.profile).expanduser().resolve()),
                        createdAt=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                        model={"source": "local", "value": str(checkpoint), "sha256": plan["baseSha256"]})
@@ -711,16 +826,10 @@ def training(args) -> dict:
 
 def export_config(args) -> dict:
     profile = read_profile(args.profile)
-    _, options = reference_options(profile)
-    options["caption"] = profile["caption"]
-    if profile.get("loraAdapter"):
-        options["lora_adapter"] = profile["loraAdapter"]
-    if args.version == 5:
-        options.pop("caption", None)
-        if profile["caption"]:
-            options["style_caption"] = profile["caption"]
+    version = profile_version(profile, args.version)
+    options = synthesis_options(profile, version, supplied_v5_controls(args)) | continuation_options(args, version)
     provider_config = {"baseUrl": args.base_url, "model": "irodori-tts", "voice": "none", "speed": profile["speed"], "irodori": options}
-    if args.version == 5:
+    if version == 5:
         provider_config["irodoriApiVersion"] = 5
     return {"provider": "irodori", "config": provider_config,
             "baseModel": profile["model"], "requiresSameBaseCheckpoint": True, "applied": False}
@@ -750,15 +859,26 @@ def main(argv=None) -> int:
         if command in {"status", "audition", "train"}:
             sub.add_argument("--irodori-root", default=os.environ.get("IRODORI_ROOT", str(Path.home() / "src/Irodori-TTS")))
             sub.add_argument("--python", help="Python from the Irodori environment; no dependency installation")
-        if command in {"audition", "train", "export"}:
-            sub.add_argument("--version", type=int, choices=(4, 5), default=4, help="Irodori CLI/config generation (default: v4)")
+        if command in {"create", "tune", "audition", "train", "export"}:
+            sub.add_argument("--version", type=int, choices=(4, 5), help="Irodori version (defaults to profile version, or v4)")
+        if command in {"create", "tune", "audition", "export"}:
+            for field in V5_CAPTIONS:
+                sub.add_argument(cli_flag(field), help="v5 speaker description (no reference)" if field == "voice_caption" else "v5 delivery description")
+            for field in V5_CFG:
+                sub.add_argument(cli_flag(field), type=float, help="v5 Rectified Flow guidance scale")
+        if command in {"audition", "export"}:
+            sub.add_argument("--original-text", help="v5 transcript of the continuation audio")
+            prefix = sub.add_mutually_exclusive_group()
+            prefix.add_argument("--continuation-wav", help="v5 existing audio to continue")
+            prefix.add_argument("--continuation-latent", help="v5 existing audio latent to continue")
         if command in {"tune", "inspect", "audition", "train", "export"}:
             sub.add_argument("--profile", required=True)
         if command in {"create", "tune"}:
             sub.add_argument("--name", required=True)
             sub.add_argument("--caption")
         if command == "create":
-            sub.add_argument("--source", action="append", required=True)
+            sub.add_argument("--source", action="append")
+            sub.add_argument("--no-ref", action="store_true", help="v5 profile without reference audio (supports voice design)")
             model = sub.add_mutually_exclusive_group()
             model.add_argument("--checkpoint")
             model.add_argument("--hf-checkpoint")

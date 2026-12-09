@@ -1,13 +1,13 @@
 ---
 name: "voice"
-description: "Style-Bert-VITS2のモデル・speaker・style選択とFastAPIの分離tmux起動・稼働確認。Irodori/speech.cppの囁き・笑い・感情の絵文字制御はirodori-productionへ振り分ける。"
+description: "Style-Bert-VITS2のモデル・speaker・style選択とFastAPIの分離tmux起動・稼働確認。Irodori/speech.cppの囁き・笑い・感情のv4絵文字・v5タグ制御はirodori-productionへ振り分ける。"
 ---
 
 # Voice — Style-Bert-VITS2 声色選択ガイド
 
 このスキルは、Style-Bert-VITS2 (SBV2) で音声を生成する際のモデル・スピーカー・スタイル選択をガイドします。
 
-Irodoriやspeech.cpp上のIrodoriで「囁いて」「笑いを交えて」「間を入れて」などを依頼された場合は、SBV2の起動・style選択へ進まず、`irodori-production` の [本文の絵文字制御](../irodori-production/references/emoji-controls.md) を使います。モデルが異なれば絵文字の意味も共通とは限りません。
+Irodoriやspeech.cpp上のIrodoriで「囁いて」「笑いを交えて」「間を入れて」などを依頼された場合は、SBV2の起動・style選択へ進まず、`irodori-production` を使います。実際のモデルを確認し、v4/v4.1は [絵文字](../irodori-production/references/emoji-controls.md)、公式v5は [タグ](../irodori-production/references/v5-tag-controls.md) に分けます。v5に絵文字を制御指定として渡さず、GGUF名だけでspeech.cppのv5タグ対応も仮定しません。
 
 会話文で英単語・略語・固有名詞の読みを直す場合は、bridgeの `pronunciationReplacements` / `pronunciationReplacementsPath` を使います。SBV2・Irodori・speech.cppの各providerが対応しますが、辞書設定はproviderごとに独立しています。設定の入口、ファイル形式、読み込み順、対象providerの見分け方は [発音置換の登録と確認](./references/pronunciation-replacements.md) を参照してください。別providerの設定を自動継承するとは扱いません。
 

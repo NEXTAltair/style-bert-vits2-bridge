@@ -54,14 +54,40 @@ export const IRODORI_ANNOTATIONS = [
     ...IRODORI_EXPRESSIONS.map(([emoji]) => emoji),
     ...IRODORI_UNDOCUMENTED_ANNOTATIONS,
 ];
-/** Match actual supported model identifiers, not arbitrary names containing "irodori". */
+/** Frequent English descriptions (tiers 1–2), selected from Aratako/Irodori-TTS@2cb61fb docs/tags.csv. */
+export const IRODORI_V5_TAGS = {
+    "Delivery and voice quality": ["matter-of-fact", "conversational", "breathy", "breathless", "hesitant", "hushed", "strained", "trembling", "firm", "clear", "quiet"],
+    "Emotion and attitude": ["calm", "warm", "reassuring", "cheerful", "upbeat", "playful", "teasing", "amused", "shy", "flustered", "alarmed", "tense", "angry", "annoyed", "sad", "weary", "serious", "solemn", "sarcastic", "gentle", "reflective"],
+    "Narration": ["calm narrative tone", "measured narration", "reflective narration"],
+    "Pace": ["deliberate", "measured", "drawn-out", "slow", "fast", "rapid", "rushed", "urgent"],
+    "Breaths, gasps and sighs": ["audible breath", "sharp inhale", "soft breath", "soft exhale", "soft inhalation", "gasp", "sharp gasp", "breathy sigh", "soft breathy sigh", "soft sigh"],
+    "Laughter and crying": ["breathy chuckle", "laughing", "soft breathy chuckle", "soft breathy giggle", "sobbing"],
+    "Pauses": ["brief pause", "short pause", "pause", "long pause"],
+};
+export const IRODORI_V5_SCOPES = {
+    whisper: "whisper an utterance or a phrase",
+    emphasis: "highlight a word or short phrase (usually enough instead of stress)",
+    soft: "speak softly and gently, usually a sentence or utterance",
+    fast: "speed up a clause or sentence",
+    slow: "slow down an utterance or stretch a short span",
+    stress: "give one word strong stress (less reliable than emphasis)",
+    forceful: "project a clause or sentence loudly and forcefully",
+};
+const IRODORI_ALIAS = /^irodori-tts(?:-mf|-large)?(?::(?:f16|q8_0|q6_k|q5_k|q4_k))?$/;
+const IRODORI_V4_ID = /^(?:aratako\/)?irodori-tts-v(?:4\.1-small(?:-mf)?|4-small|4-large)(?:-quantized)?$/;
+const IRODORI_V4_GGUF = /^irodori-tts-(?:859m-v4\.1|866m-mf-v4\.1|3\.4b-v4)-(?:f16|q8_0|q6_k|q5_k|q4_k)\.gguf$/;
+function isIrodoriV5Id(id) {
+    return /^(?:aratako\/)?irodori-tts-v5-small(?:-mf)?$/.test(id)
+        || /^(?:aratako\/)?irodori-tts-v5-small(?:-mf)?-quantized(?:\/(?:int8-weight-only|int8-dynamic|int4-weight-only|float8-weight-only|float8-dynamic))?$/.test(id)
+        || /^(?:[a-z0-9_-]+\/)?irodori-tts-v5-small(?:-mf|-sref)?-gguf$/.test(id)
+        || /^irodori-tts-(?:1\.3b(?:-mf)?-v5|v5-small(?:-mf)?)-(?:f16|f32|bf16|q8_0|q6_k|q5_k|q4_k)\.gguf$/.test(id);
+}
+/** Match model identifiers, not arbitrary names containing "irodori". */
 export function isIrodoriModel(model) {
     if (typeof model !== "string")
         return false;
     const id = model.trim().toLowerCase();
-    return /^(?:irodori-tts(?:-mf|-large)?)(?::(?:f16|q8_0|q6_k|q5_k|q4_k))?$/.test(id)
-        || /^(?:aratako\/)?irodori-tts-v(?:4\.1-small(?:-mf)?|4-small|4-large)(?:-quantized)?$/.test(id)
-        || /^irodori-tts-(?:859m-v4\.1|866m-mf-v4\.1|3\.4b-v4)-(?:f16|q8_0|q6_k|q5_k|q4_k)\.gguf$/.test(id);
+    return IRODORI_ALIAS.test(id) || IRODORI_V4_ID.test(id) || IRODORI_V4_GGUF.test(id) || isIrodoriV5Id(id);
 }
 /** Pure prompt builder: host owns routing, preferences and delivery eligibility. */
 export function buildIrodoriExpressionPrompt(context) {
@@ -74,6 +100,13 @@ export function buildIrodoriExpressionPrompt(context) {
         return undefined;
     if (context.expressionVersion === 5 && context.provider !== "irodori")
         return undefined;
+    const id = context.model?.trim().toLowerCase() ?? "";
+    // A recognized v5 name does not prove that a particular speech.cpp build
+    // implements v5 tags. Never apply the v4 emoji catalog to an explicit v5 ID.
+    if (isIrodoriV5Id(id) && context.expressionVersion !== 5)
+        return undefined;
+    if (context.expressionVersion === 5 && (IRODORI_V4_ID.test(id) || IRODORI_V4_GGUF.test(id)))
+        return undefined;
     const limit = Math.max(1, Math.floor(context.maxLength));
     if (!Number.isFinite(limit))
         return undefined;
@@ -85,7 +118,12 @@ export function buildIrodoriExpressionPrompt(context) {
         "Keep the displayed reply unchanged. Preserve the spoken wording, facts, numbers, names, negation and conditions; add expression annotations, not new claims or a different answer.",
         `Keep the complete spoken version, including annotations, within ${limit} characters. Do not silently drop important content to fit.`,
         ...(context.expressionVersion === 5 ? [
-            "Use Irodori v5 inline free-form English delivery tags such as [calm, matter-of-fact] and [soft breathy giggle], or balanced scoped tags <whisper>, <emphasis>, <soft>, <fast>, <slow>, <stress>, <forceful> around the affected text. Use sparingly and preserve user-supplied tags. Do not use emoji as speech controls.",
+            "Use Irodori v5 tags, not emoji: emoji are not control tokens in v5. Untagged text tends to sound flat even with a Style caption; when expression is wanted, start with one suitable delivery tag such as [calm, matter-of-fact]. Plain text is fine for neutral reading.",
+            "Use short lowercase English descriptions. A delivery tag colors the following words; put an event such as [soft breathy giggle] or [pause] exactly where it should occur. Use tags sparingly, never stuff them in or duplicate user-supplied tags.",
+            "Frequent free-form tag examples (not a closed vocabulary):",
+            ...Object.entries(IRODORI_V5_TAGS).map(([group, tags]) => `${group}: ${tags.map((tag) => `[${tag}]`).join(", ")}`),
+            "Use scoped tags for exact spans; always close every tag and keep nesting balanced:",
+            ...Object.entries(IRODORI_V5_SCOPES).map(([tag, use]) => `<${tag}>...</${tag}>: ${use}`),
         ] : [
             "Choose context-appropriate annotations from ALL 45 entries below, not a fixed handful. Include emotion, delivery, tempo, nonverbal sounds or effects when appropriate; do not force a cheerful tone. Plain passages may remain unannotated. No random selection, quotas or effect stuffing.",
             "Use single annotations on the same line as the spoken words. Keep emoji Unicode sequences intact. Avoid adjacent repeated emoji and emoji-only lines: host speech normalization may remove them.",

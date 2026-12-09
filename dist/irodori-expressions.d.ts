@@ -3,7 +3,26 @@ export declare const IRODORI_EXPRESSIONS: readonly [readonly ["👂", "囁き、
 /** Accepted by upstream, but no documented meanings: preserve, never invent meanings. */
 export declare const IRODORI_UNDOCUMENTED_ANNOTATIONS: readonly ["⏱️", "🍭", "🎛️", "🎭", "🐱", "👏", "💦", "📄", "📣", "🤢", "🥹"];
 export declare const IRODORI_ANNOTATIONS: readonly string[];
-/** Match actual supported model identifiers, not arbitrary names containing "irodori". */
+/** Frequent English descriptions (tiers 1–2), selected from Aratako/Irodori-TTS@2cb61fb docs/tags.csv. */
+export declare const IRODORI_V5_TAGS: {
+    readonly "Delivery and voice quality": readonly ["matter-of-fact", "conversational", "breathy", "breathless", "hesitant", "hushed", "strained", "trembling", "firm", "clear", "quiet"];
+    readonly "Emotion and attitude": readonly ["calm", "warm", "reassuring", "cheerful", "upbeat", "playful", "teasing", "amused", "shy", "flustered", "alarmed", "tense", "angry", "annoyed", "sad", "weary", "serious", "solemn", "sarcastic", "gentle", "reflective"];
+    readonly Narration: readonly ["calm narrative tone", "measured narration", "reflective narration"];
+    readonly Pace: readonly ["deliberate", "measured", "drawn-out", "slow", "fast", "rapid", "rushed", "urgent"];
+    readonly "Breaths, gasps and sighs": readonly ["audible breath", "sharp inhale", "soft breath", "soft exhale", "soft inhalation", "gasp", "sharp gasp", "breathy sigh", "soft breathy sigh", "soft sigh"];
+    readonly "Laughter and crying": readonly ["breathy chuckle", "laughing", "soft breathy chuckle", "soft breathy giggle", "sobbing"];
+    readonly Pauses: readonly ["brief pause", "short pause", "pause", "long pause"];
+};
+export declare const IRODORI_V5_SCOPES: {
+    readonly whisper: "whisper an utterance or a phrase";
+    readonly emphasis: "highlight a word or short phrase (usually enough instead of stress)";
+    readonly soft: "speak softly and gently, usually a sentence or utterance";
+    readonly fast: "speed up a clause or sentence";
+    readonly slow: "slow down an utterance or stretch a short span";
+    readonly stress: "give one word strong stress (less reliable than emphasis)";
+    readonly forceful: "project a clause or sentence loudly and forcefully";
+};
+/** Match model identifiers, not arbitrary names containing "irodori". */
 export declare function isIrodoriModel(model: unknown): boolean;
 export type IrodoriExpressionContext = {
     provider: string;

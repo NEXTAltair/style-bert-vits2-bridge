@@ -78,3 +78,43 @@ irodori export --profile /state/jobs/training/profile.json --base-url http://127
 上のnoteの `--manifest` には実際の `audition.json` のパスを1引数で渡す。noteは原receiptを変更せず、`*-note-<id>.json` を返す。続けて記録する場合は返却された最新manifestを使う。`adopt` も試聴上の採用記録であり、本番TTS切替は行わない。
 
 `export` が返す `config` は `tts.providers.irodori` 向け。`ref_wavs` / `ref_embed` / `lora_adapter` はAPIサーバー側のファイルパス。公式 [Irodori-TTS-Server](https://github.com/Aratako/Irodori-TTS-Server) を同じ基盤checkpointで起動する必要がある。Gradio本体をこのAPIサーバーと混同しない。
+
+## v5-Smallで制作する
+
+v5対応のソースとPython環境を別に用意し、`audition` / `train` の `--irodori-root` でそちらを指定する。v4の既存checkoutや本番サーバーを切り替える必要はない。
+
+```bash
+irodori create --version 5 --name clone --source /audio/selected --style-caption "明瞭で落ち着いた話し方"
+irodori create --version 5 --name design --no-ref --voice-caption "落ち着いた低めの女性の声" --style-caption "親しみやすい話し方"
+irodori tune --profile /state/voices/design/profile.json --name design-bright --tone bright
+irodori audition --profile /state/voices/design/profile.json --candidate /state/voices/design-bright/profile.json --irodori-root /src/Irodori-TTS-v5 --text "[warm, conversational]おかえり。" --plan
+```
+
+`create --version 5` の基盤は既定 `Aratako/Irodori-TTS-v5-Small`。新しいv5 profileは版を保存するため、以後の `tune` / `audition` / `train` / `export` は `--version` を省略できる。従来profileは既定v4のまま。版未記録で基盤がv5の既存profileを明示的に `--version 5` で使うと、旧 `caption` をStyle captionとして扱う。基盤checkpointそのものは置き換えない。
+
+- **話者 / Voice caption**: 誰が話すか。 `create --no-ref` で参照なしのprofileを作り、`--voice-caption` で話者を設計する。参照WAV・話者埋め込みとVoice captionは併用できない。`--no-ref` でVoice captionを省略すると話者を指定しない。
+- **話し方 / Style caption**: どう話すか。参照の有無を問わない。`--tone` はv5ではStyle captionだけを編集する。`audition` / `export` のcaptionやCFG指定はその実行だけの上書きで、profileを変更しない。声を固定して比較するときはVoice captionとそのCFGを揃える。
+- **タグ**: 話し方の変化や笑い・間は [v5タグ](v5-tag-controls.md) を台本へ入れる。
+- **CFG**: `--cfg-scale-tag` / `--cfg-scale-voice` / `--cfg-scale-style` はRF版の各条件の効き。0以上の有限値を指定し、省略すればruntime既定。MeanFlow版は推論時CFGを無視する。
+
+### 続きから生成する
+
+```bash
+irodori audition --profile /state/voices/design/profile.json --irodori-root /src/Irodori-TTS-v5 \
+  --original-text "[calm]この前の話、覚えてる？" --continuation-wav /audio/prefix.wav \
+  --text "[reflective]あれから、少し考えたんだ。" --plan
+```
+
+既存音声の正確な台本を `--original-text` に入れ、`--continuation-wav` または `--continuation-latent` (上流形式の `.pt`) の片方を指定する。新しい部分だけを `--text` に渡す。Continuationは話者参照とは別条件なので、WAV参照やVoice captionと併用できる。接続部に必要な句読点を台本に含める。v5-Smallでは前後で60秒の窓を共有し、収まらないと古い前置音声が切られる。出力は続きだけ。
+
+`export` でも同じContinuationオプションを受け付ける。v5の設定案は `irodoriApiVersion: 5` と `irodori.voice_caption` / `style_caption` 等を出力する。参照・継続入力の絶対パスはサーバーでも読める必要がある。継続入力を含む設定は毎回同じprefixを使うので、固定のprefixが必要な用途に限る。サーバーはContinuationリクエストを分割しない。設定案は自動適用しない。
+
+### v5の学習
+
+`train --version 5 --method speaker-inversion|lora` は、公式 [v5学習ガイド (2cb61fb)](https://github.com/Aratako/Irodori-TTS/blob/2cb61fb/docs/training.md) の `train_v5_small_speaker_inversion.yaml` / `train_v5_small_lora.yaml` を使う。台本のある参照profileとローカルの **未量子化 v5-Small RF** 基盤checkpointを用意する。Voice Design profileは学習素材を持たないので使えない。Style captionがあればmanifestの話し方の列へ渡し、参照話者にVoice captionは付けない。
+
+- 上流の `--init-checkpoint` はMeanFlow、量子化済み、v4.1を両レシピの基盤として受け付けない。Speaker Inversion / LoRAの起動時に上流がcheckpointの中身を検証する。wrapperの `--plan` は重みの互換性までは検査しない。
+- Speaker Inversionは同一話者の素材だけを使い、`checkpoint_final.speaker.safetensors` を同じ基盤に `--ref-embed` で適用する。LoRAは `checkpoint_final/` のPEFT adapterを `--lora-adapter` で適用する。どちらも自動採用や継続学習はしない。
+- CLI引数、manifest列と成果物の受け渡しはテスト済み。v5の実モデルでのGPU学習・試聴品質は未検証。
+
+サーバー指定は [公式サーバーREADME (a469e35)](https://github.com/Aratako/Irodori-TTS-Server/blob/a469e35/README.md) を参照。
