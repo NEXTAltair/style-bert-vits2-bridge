@@ -64,7 +64,7 @@ v5サーバーはv4以前のcheckpointを読み込めない。v4サーバーとs
 
 `voice_caption` は声そのものの指定なので参照音声または登録済み参照ボイスと併用できない。参照声を使う場合は `style_caption` と本文のタグを組み合わせる。音声と文字起こしを引き継ぐ場合は `irodori.original_text` と `irodori.continuation_wav` (または `continuation_latent`) を設定し、本文には続きだけを書く。先行音声と生成部分は合わせて60秒の枠を共有する。パスはサーバープロセスから見えるパス。v5では旧 `caption` / `cfg_scale_caption` / `max_caption_len` / `cfg_scale` を送れない。ホストからの汎用 `caption` 上書きはv5では `style_caption` として送る。
 
-制作CLIの `irodori audition` と `irodori export` も `--version 5` でv5形式を選べる。v5での学習は未検証のため実行を受け付けない。
+制作CLIは `irodori create --version 5` でv5 profileを作成できる。Voice Design、Continuationに加え、v5-Small RFの公式Speaker Inversion/LoRAレシピに対応する。使い方と実モデルでの未検証範囲は [制作ワークフロー](skills/irodori-production/references/workflow.md#v5-smallで制作する) を参照。
 
 音声用の表現ガイドを有効にしている場合、プラグイン設定 `irodoriExpressionVersion: 5` も指定する。v5では `[calm, matter-of-fact]` や `<whisper>...</whisper>` を使い、旧絵文字制御を選ばない。この設定はIrodori Serverだけに適用し、speech.cppのv4表現は変えない。Serverのタグ処理と音声継続の詳細は [v5対応コミット](https://github.com/Aratako/Irodori-TTS-Server/commit/a469e35)、モデルの仕様は [v5 Small](https://huggingface.co/Aratako/Irodori-TTS-v5-Small) を参照。
 

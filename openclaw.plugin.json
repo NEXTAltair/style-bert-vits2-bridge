@@ -87,6 +87,10 @@
     }
   },
   "uiHints": {
+    "irodoriExpressionVersion": {
+      "label": "Irodoriの読み上げ表現バージョン",
+      "help": "既定の4は絵文字、5は英語のインラインタグを案内します。5は公式Irodori v5サーバー利用時のみ選択してください。APIバージョンやspeech.cppの設定は変更しません。"
+    },
     "irodoriExpressiveText": {
       "label": "Irodori表現付き読み上げ本文",
       "help": "表示本文とは別に音声専用本文を生成。Irodoriモデルのみ。読み上げON/OFFは変更しません。対応host APIとhooks.allowConversationAccessが必要です。"

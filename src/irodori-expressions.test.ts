@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   buildIrodoriExpressionPrompt, isIrodoriModel, IRODORI_ANNOTATIONS,
-  IRODORI_EXPRESSIONS, IRODORI_UNDOCUMENTED_ANNOTATIONS,
+  IRODORI_EXPRESSIONS, IRODORI_UNDOCUMENTED_ANNOTATIONS, IRODORI_V5_TAGS, IRODORI_V5_SCOPES,
   type IrodoriExpressionContext,
 } from "./irodori-expressions.js";
 
@@ -39,7 +39,27 @@ describe("Irodori expression catalog", () => {
     expect(buildIrodoriExpressionPrompt({ ...context, provider: "speech-cpp", model })).toBeDefined();
   });
 
-  it.each([undefined, "", "qwen3-tts-1.7b", "qwen-irodori-tts", "other", "irodori-tts-unknown", "Irodori-TTS-v99-Small"])("fails closed for unknown speech.cpp model %s", (model) => {
+  it.each([
+    "Aratako/Irodori-TTS-v5-Small", "Aratako/Irodori-TTS-v5-Small-MF",
+    "Aratako/Irodori-TTS-v5-Small-Quantized",
+    ...["int8-weight-only", "int8-dynamic", "int4-weight-only", "float8-weight-only", "float8-dynamic"]
+      .map((subdir) => `Aratako/Irodori-TTS-v5-Small-Quantized/${subdir}`),
+    "irodori-tts-v5-small", " irodori-tts-v5-small-mf ",
+    "sakasegawa/Irodori-TTS-v5-Small-GGUF", "p1atdev/Irodori-TTS-v5-Small-Sref-GGUF",
+    "Irodori-TTS-1.3B-v5-F16.gguf", "Irodori-TTS-1.3B-v5-F32.gguf",
+    "Irodori-TTS-1.3B-v5-Q8_0.gguf", "Irodori-TTS-1.3B-v5-Q6_K.gguf",
+    "Irodori-TTS-1.3B-v5-Q5_K.gguf", "Irodori-TTS-1.3B-v5-Q4_K.gguf",
+    "irodori-tts-v5-small-q8_0.gguf", "Irodori-TTS-v5-Small-MF-BF16.gguf",
+  ])("recognizes v5 model %s without enabling v4 emoji on it", (model) => {
+    expect(isIrodoriModel(model)).toBe(true);
+    expect(buildIrodoriExpressionPrompt({ ...context, model, expressionVersion: 5 })).toContain("[calm, matter-of-fact]");
+    expect(buildIrodoriExpressionPrompt({ ...context, model })).toBeUndefined();
+    expect(buildIrodoriExpressionPrompt({ ...context, model, provider: "speech-cpp" })).toBeUndefined();
+    expect(buildIrodoriExpressionPrompt({ ...context, model, provider: "speech-cpp", expressionVersion: 5 })).toBeUndefined();
+  });
+
+  it.each([undefined, "", "qwen3-tts-1.7b", "qwen-irodori-tts", "other", "irodori-tts-unknown", "Irodori-TTS-v99-Small", "Aratako/Irodori-TTS-v5-Small-Quantized/garbage",
+    "bad/irodori-tts-v5-small", "Irodori-TTS-1.3B-v5-F16.gguf.json", "Irodori-TTS-v5-Smallish"])("fails closed for unknown speech.cpp model %s", (model) => {
     expect(isIrodoriModel(model)).toBe(false);
     expect(buildIrodoriExpressionPrompt({ ...context, provider: "speech-cpp", model })).toBeUndefined();
   });
@@ -54,7 +74,15 @@ describe("Irodori expression catalog", () => {
   it("uses v5 tags only when explicitly selected for the official server", () => {
     const prompt = buildIrodoriExpressionPrompt({ ...context, expressionVersion: 5 })!;
     expect(prompt).toContain("[calm, matter-of-fact]");
-    expect(prompt).toContain("<whisper>");
+    const tags = Object.values(IRODORI_V5_TAGS).flat();
+    expect(new Set(tags).size).toBeGreaterThanOrEqual(45);
+    for (const tag of tags) expect(prompt).toContain(`[${tag}]`);
+    expect(Object.keys(IRODORI_V5_SCOPES)).toHaveLength(7);
+    for (const tag of Object.keys(IRODORI_V5_SCOPES)) expect(prompt).toContain(`<${tag}>...</${tag}>`);
+    expect(prompt).toContain("always close every tag");
+    expect(prompt).toContain("Untagged text tends to sound flat");
+    expect(prompt).toContain("emoji are not control tokens");
+    expect(buildIrodoriExpressionPrompt({ ...context, model: "Aratako/Irodori-TTS-v4.1-Small", expressionVersion: 5 })).toBeUndefined();
     expect(prompt).not.toContain("👂:");
     expect(buildIrodoriExpressionPrompt({ ...context, provider: "speech-cpp", model: "irodori-tts", expressionVersion: 5 })).toBeUndefined();
   });

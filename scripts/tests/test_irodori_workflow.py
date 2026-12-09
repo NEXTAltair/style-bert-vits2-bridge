@@ -157,12 +157,114 @@ else:
         self.assertIn("--ref-wavs", v5)
         self.assertNotIn("--caption", v5)
 
-    def test_v5_training_selects_v5_recipe(self):
-        file = self.create(local=True)
-        result = self.call("train", "--profile", file, "--version", "5", *self.runtime_args(), ok=False)
-        self.assertIn("not enabled", result["error"])
-        v4_plan = self.call("train", "--profile", file, "--plan", *self.runtime_args())
-        self.assertTrue(any("train_v4_small_speaker_inversion.yaml" in token for token in v4_plan["commands"][1]))
+    def test_v5_training_and_final_artifacts_for_both_recipes(self):
+        file = self.call("create", "--version", 5, "--name", "base-v5", "--source", self.source,
+                         "--style-caption", "落ち着いた話し方", "--checkpoint", self.checkpoint)["profilePath"]
+        for method, option in (("speaker-inversion", "ref_embed"), ("lora", "lora_adapter")):
+            with self.subTest(method=method):
+                kwargs = ["--profile", file, "--method", method, "--steps", 2, *self.runtime_args()]
+                plan = self.call("train", "--version", 5, "--plan", *kwargs)
+                prepare, train = plan["commands"]
+                self.assertEqual(prepare[prepare.index("--style-caption-column") + 1], "style_caption")
+                self.assertNotIn("--caption-column", prepare)
+                self.assertNotIn("--voice-caption-column", prepare)
+                self.assertEqual(Path(train[train.index("--config") + 1]).name,
+                                 f"train_v5_small_{method.replace('-', '_')}.yaml")
+                self.assertFalse(Path(plan["outputDir"]).exists())
+                result = self.call("train", *kwargs)
+                trained = self.call("inspect", "--profile", result["profilePath"])
+                self.assertEqual(trained["irodoriVersion"], 5)
+                self.assertEqual(trained["model"]["sha256"], workflow.digest(self.checkpoint))
+                self.assertEqual(json.loads((Path(result["outputDir"]) / "source.jsonl").read_text())["style_caption"],
+                                 "落ち着いた話し方")
+                exported = self.call("export", "--profile", result["profilePath"])["config"]
+                self.assertEqual(exported["irodoriApiVersion"], 5)
+                self.assertEqual(exported["irodori"][option], result["artifactPath"])
+                sample = self.call("audition", "--profile", result["profilePath"], "--text", "こんにちは。",
+                                   *self.runtime_args())
+                self.assertEqual(sample["state"], "succeeded")
+                self.assertIn("--" + option.replace("_", "-"), sample["commands"][0])
+
+    def test_v5_voice_design_captions_and_cfg_remain_separate(self):
+        base = self.call("create", "--version", 5, "--name", "design", "--no-ref",
+                         "--voice-caption", "低い女性の声", "--style-caption", "自然な会話",
+                         "--cfg-scale-voice", 3, "--cfg-scale-tag", 0)
+        file = base["profilePath"]
+        self.assertEqual(base["profile"]["assets"], [])
+        self.assertEqual(base["profile"]["model"]["value"], "Aratako/Irodori-TTS-v5-Small")
+        tuned = self.call("tune", "--profile", file, "--name", "bright", "--tone", "bright",
+                          "--cfg-scale-style", 4.5)
+        self.assertEqual(tuned["profile"]["voice_caption"], "低い女性の声")
+        self.assertIn("明るく", tuned["profile"]["style_caption"])
+        plan = self.call("audition", "--profile", file, "--candidate", tuned["profilePath"],
+                         "--text", "[calm]はじめまして。", "--plan", *self.runtime_args())
+        a, b = plan["commands"]
+        self.assertEqual(b[b.index("--voice-caption") + 1], "低い女性の声")
+        self.assertEqual(b[b.index("--cfg-scale-voice") + 1], "3.0")
+        self.assertEqual(b[b.index("--cfg-scale-style") + 1], "4.5")
+        self.assertEqual(a[a.index("--cfg-scale-tag") + 1], "0.0")
+        for flag in ("--no-ref", "--ref-wav", "--ref-wavs", "--ref-embed", "--caption"):
+            self.assertNotIn(flag, a + b)  # v5 infer.py has no --no-ref flag
+        self.assertNotEqual(a[a.index("--style-caption") + 1], b[b.index("--style-caption") + 1])
+        config = self.call("export", "--profile", tuned["profilePath"], "--style-caption", "",
+                           "--voice-caption", "別の声", "--cfg-scale-tag", 2)["config"]
+        self.assertEqual(config["irodoriApiVersion"], 5)
+        self.assertEqual(config["irodori"], {"no_ref": True, "voice_caption": "別の声",
+                                            "cfg_scale_voice": 3, "cfg_scale_tag": 2, "cfg_scale_style": 4.5})
+        self.assertEqual(self.call("inspect", "--profile", file), base["profile"])
+        self.call("train", "--profile", file, "--plan", *self.runtime_args(), ok=False)
+
+    def test_v5_continuation_wav_and_latent_cli_and_server_options(self):
+        file = self.call("create", "--version", 5, "--name", "base", "--source", self.source)["profilePath"]
+        latent = self.root / "prefix.pt"
+        latent.write_bytes(b"fake latent")
+        for flag, audio in (("--continuation-wav", self.source), ("--continuation-latent", latent)):
+            with self.subTest(flag=flag):
+                shared = ["--profile", file, "--original-text", "[calm]前の文章。", flag, audio]
+                command = self.call("audition", *shared, "--plan", "--text", "続き。",
+                                    "--style-caption", "ささやく", *self.runtime_args())["commands"][0]
+                self.assertEqual(command[command.index("--text") + 1], "続き。")
+                self.assertEqual(command[command.index("--original-text") + 1], "[calm]前の文章。")
+                self.assertEqual(command[command.index(flag) + 1], str(audio))
+                self.assertEqual(command[command.index("--style-caption") + 1], "ささやく")
+                self.assertIn("--ref-wavs", command)
+                options = self.call("export", *shared)["config"]["irodori"]
+                self.assertEqual(options[flag[2:].replace("-", "_")], str(audio))
+                self.assertEqual(options["original_text"], "[calm]前の文章。")
+        for opts in (["--original-text", "prefix"], ["--continuation-wav", self.source],
+                     ["--original-text", " ", "--continuation-wav", self.source],
+                     ["--original-text", "prefix", "--continuation-wav", self.root / "missing"]):
+            with self.subTest(opts=opts):
+                self.call("audition", "--profile", file, "--plan", *opts, *self.runtime_args(), ok=False)
+                self.call("export", "--profile", file, *opts, ok=False)
+        self.assertFalse((self.store / "jobs").exists())
+
+    def test_v5_invalid_combinations_are_rejected_before_writes(self):
+        for opts in (["--source", self.source, "--no-ref"],
+                     ["--source", self.source, "--voice-caption", "speaker"],
+                     ["--no-ref", "--cfg-scale-tag", "nan"], ["--no-ref", "--cfg-scale-voice", "-1"],
+                     ["--no-ref", "--cfg-scale-style", "inf"], ["--style-caption", "delivery"]):
+            with self.subTest(opts=opts):
+                self.call("create", "--version", 5, "--name", "bad", *opts, ok=False)
+        self.call("create", "--name", "bad", "--no-ref", ok=False)
+        self.assertFalse((self.store / "voices").exists())
+        file = self.call("create", "--version", 5, "--name", "cloned", "--source", self.source)["profilePath"]
+        self.call("export", "--profile", file, "--version", 4, ok=False)
+        self.call("export", "--profile", file, "--voice-caption", "speaker", ok=False)
+        self.call("tune", "--profile", file, "--name", "bad", "--voice-caption", "speaker", ok=False)
+        self.call("audition", "--profile", file, "--voice-caption", "speaker", "--plan", *self.runtime_args(), ok=False)
+        data = self.call("inspect", "--profile", file)
+        data["voice_caption"] = "speaker"
+        Path(file).write_text(json.dumps(data))
+        self.call("inspect", "--profile", file, ok=False)
+        self.assertFalse((self.store / "voices/bad").exists())
+
+    def test_v5_voice_design_ab_keeps_speaker_conditioning_fixed(self):
+        a = self.call("create", "--version", 5, "--name", "a", "--no-ref",
+                      "--voice-caption", "original", "--cfg-scale-voice", 3)["profilePath"]
+        for args in (["--voice-caption", "different"], ["--cfg-scale-voice", 1]):
+            b = self.call("tune", "--profile", a, "--name", args[0][2:], *args)["profilePath"]
+            self.call("audition", "--profile", a, "--candidate", b, "--plan", *self.runtime_args(), ok=False)
 
     def test_v5_export_maps_legacy_caption_to_style_caption(self):
         file = self.create()
