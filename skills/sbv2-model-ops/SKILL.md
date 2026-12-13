@@ -5,7 +5,7 @@ description: Style-Bert-VITS2 の制作系 CLI 操作を始める前後の確認
 
 # SBV2 Model Ops — 制作系操作チェックリスト
 
-このスキルは、TTS 再生より重い SBV2 制作系操作を始める前後の確認に使います。詳細な学習手順は `model-production`、声色選択は `voice` を参照してください。
+このスキルは、TTS 再生より重い SBV2 制作系操作を始める前後の確認に使います。詳細な学習手順は `model-production`、声色選択は `sbv2-voice` を参照してください。
 
 対象操作:
 

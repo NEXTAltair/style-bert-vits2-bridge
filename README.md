@@ -131,7 +131,7 @@ speech.cppは `speech serve` でAPIを提供し、登録声は `/v1/models` か�
 
 ファイルを土台にインライン辞書を重ね、同じキーはインラインを優先します。`~/`はホーム、それ以外の相対パスはGatewayプロセスの作業ディレクトリ基準。大文字小文字を区別したリテラル置換で、長いキーから処理します。URL・ログ・コマンド・JSONを読ませるための辞書にはしません。通常のOC経路では音声専用本文にも適用され得るため、`[[tts:text]]`を辞書回避の手段にしないでください。
 
-エージェント向けの手順・形式・確認方法は[読み仮名登録ガイド](skills/voice/references/pronunciation-replacements.md)。設定項目の説明はmanifestのconfig schema/UI hintsからも参照できます。専用の辞書書込みツールは登録せず、既存のファイル編集・設定管理で扱います。
+エージェント向けの手順・形式・確認方法は[読み仮名登録ガイド](skills/sbv2-voice/references/pronunciation-replacements.md)。設定項目の説明はmanifestのconfig schema/UI hintsからも参照できます。専用の辞書書込みツールは登録せず、既存のファイル編集・設定管理で扱います。
 
 speech.cppでは同じフィールドを `tts.providers.speech-cpp` に設定します。たとえば `"pronunciationReplacementsPath": "~/.openclaw/settings/speech-cpp-pronunciation.json"` と指定し、辞書に `{"Malwarebytes":"マルウェアバイツ"}` を登録します。辞書は合成ごとに再読込するため、登録語の追加にサーバーやGatewayの再起動は不要です。Irodoriの表現注釈は、登録語に一致しない限りそのまま保持します。
 
@@ -540,7 +540,7 @@ sbv2-bridge evaluation note \
 
 ### Healthcheck / lifecycle 境界
 
-このbridgeはSBV2 FastAPI server managerではありません。SBV2 serverの起動、停止、GPU/backend選択、モデルファイルの配置、モデルロードはSBV2側または運用スクリプトの責務です。同梱の`skills/voice`には、agentがTTS実行前に専用のdetached tmux sessionでserverを起動し、readinessを確認する手順があります。tmux paneは`remain-on-exit`を有効にし、起動失敗時もログを残します。bridgeは設定済みの`baseUrl`に対して`/models/info`と`/voice`を呼び、失敗時にoperatorが切り分けやすいエラーを返します。
+このbridgeはSBV2 FastAPI server managerではありません。SBV2 serverの起動、停止、GPU/backend選択、モデルファイルの配置、モデルロードはSBV2側または運用スクリプトの責務です。同梱の`skills/sbv2-voice`には、agentがTTS実行前に専用のdetached tmux sessionでserverを起動し、readinessを確認する手順があります。tmux paneは`remain-on-exit`を有効にし、起動失敗時もログを残します。bridgeは設定済みの`baseUrl`に対して`/models/info`と`/voice`を呼び、失敗時にoperatorが切り分けやすいエラーを返します。
 
 ### Telemetry / debug
 
@@ -624,7 +624,7 @@ pnpm run sbv2-bridge -- jobs retry <failedJobId> --json
 
 ## バンドルスキル
 
-`skills/voice` — エージェントがモデル・スピーカー・スタイルを選択する際のガイダンスを提供します。`style_weight` の注意点や `assist_text` による感情混合の使い方などを含みます。
+`skills/sbv2-voice` (スキル名 `sbv2-voice`) — エージェントがモデル・スピーカー・スタイルを選択する際のガイダンスを提供します。`style_weight` の注意点や `assist_text` による感情混合の使い方などを含みます。
 
 ## ライセンス
 

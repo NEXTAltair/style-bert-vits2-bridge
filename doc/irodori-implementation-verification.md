@@ -27,7 +27,7 @@ Date: 2026-10-17. ローカル実装の記録であり、リリース・本番�
 
 ## #93: 読み仮名登録の導線
 
-README、manifestのschema/UI hints、voice skill、[登録ガイド](../skills/voice/references/pronunciation-replacements.md)へ実装済み。strict JSON、ファイル先/inline優先、path解決、SBV2限定、upstream user_dictとの違いを明示。通常OC経路でtts:textは辞書バイパスにならない。GitHub上のcloseや公開は行っていない。
+README、manifestのschema/UI hints、voice skill、[登録ガイド](../skills/sbv2-voice/references/pronunciation-replacements.md)へ実装済み。strict JSON、ファイル先/inline優先、path解決、SBV2限定、upstream user_dictとの違いを明示。通常OC経路でtts:textは辞書バイパスにならない。GitHub上のcloseや公開は行っていない。
 
 ## #94: GPU停止の観測改善、原因調査は保留
 

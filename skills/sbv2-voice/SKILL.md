@@ -1,5 +1,5 @@
 ---
-name: "voice"
+name: "sbv2-voice"
 description: "Style-Bert-VITS2のモデル・speaker・style選択とFastAPIの分離tmux起動・稼働確認。Irodori/speech.cppの囁き・笑い・感情のv4絵文字・v5タグ制御はirodori-productionへ振り分ける。"
 ---
 

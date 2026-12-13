@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Rename the bundled `voice` skill to `sbv2-voice`. Plugin skills have the lowest precedence, so any same-named skill in a workspace, `~/.agents/skills` or the managed skills folder (for example an unrelated `voice` skill installed from ClawHub) silently replaced it.
+
 ## 0.6.0 - 2026-12-13
 
 ### Added
