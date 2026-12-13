@@ -1,10 +1,19 @@
 # Changelog
 
-## Unreleased
+## 0.6.0 - 2026-12-13
 
-- v5 tag guidance no longer recommends `<emphasis>`, which often had no audible effect in listening tests, and describes `<forceful>` as louder rather than more intense.
-- Added `scripts/irodori-cpu-server.py`, an HTTP front for the CPU-only irodori-cpu runtime that the `speech-cpp` provider can call.
-- With `irodoriExpressionVersion: 5`, `speech-cpp` now offers v5 tags when the model is an explicit Irodori v5 ID. v4 models keep emoji.
+### Added
+
+- `scripts/irodori-cpu-server.py`: an HTTP front for the CPU-only [irodori-cpu](https://github.com/nyosegawa/irodori-cpu) runtime. It keeps one `irodori-cpu worker` resident and serves `GET /health`, `GET /v1/models` and `POST /v1/audio/speech` (WAV) on loopback, so the `speech-cpp` provider can speak without a GPU. Long input is split into chunks of about 120 characters without cutting `[tags]` or `<scope>` tags, and returned as one WAV. Unknown voices are rejected, never replaced (#107).
+
+### Changed
+
+- With `irodoriExpressionVersion: 5`, `speech-cpp` now offers v5 tag guidance when its model is an explicit Irodori v5 ID (for example `Irodori-TTS-v5-Small-MF`). Aliases and v4 models keep the v4 emoji guidance (#107).
+- v5 tag guidance no longer recommends `<emphasis>`, which often had no audible effect in listening tests, and describes `<forceful>` as louder rather than more intense (#108).
+
+### Fixed
+
+- Tests now run in their own temporary directory that is removed afterwards. Leftover trees with deliberately broken symlinks could make plugin loading fail when `TMPDIR` was inside the plugin checkout. The CLI tests' fake `uv` stays CommonJS even under a `"type": "module"` package (#109).
 
 ## 0.5.2 - 2026-11-19
 
