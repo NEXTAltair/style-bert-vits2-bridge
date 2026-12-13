@@ -1,8 +1,11 @@
-# Style-Bert-VITS2 Bridge
+# Local Voice Bridge
 
-OpenClaw の TTS プロバイダープラグイン。ローカルで稼働する [Style-Bert-VITS2](https://github.com/litagin02/Style-Bert-VITS2) API サーバーを呼び出し、日本語音声を生成します。
+OpenClaw の TTS プロバイダープラグイン。手元で動く日本語の読み上げエンジンをつなぎ、声の制作・調整も扱います。
 
-[Irodori-TTS](https://github.com/Aratako/Irodori-TTS) の制作・調整と、[speech.cpp](https://github.com/nyosegawa/speech.cpp) / Irodori公式APIのWAV合成にも対応します。既存のパッケージID、SBV2 providerと制作CLIは維持します。
+- [Irodori-TTS](https://github.com/Aratako/Irodori-TTS): [irodori-cpu](https://github.com/nyosegawa/irodori-cpu) (GPUなし)、[speech.cpp](https://github.com/nyosegawa/speech.cpp)、Irodori公式APIでのWAV合成と、声の制作・調整。
+- [Style-Bert-VITS2](https://github.com/litagin02/Style-Bert-VITS2): APIサーバーでの合成と、モデルの制作。
+
+もとは Style-Bert-VITS2 専用として始まったため、プラグインID・パッケージ名・リポジトリ名・CLI名 (`sbv2-bridge`) は `style-bert-vits2-bridge` 系のまま維持しています。
 
 ## Irodoriの声作成・調整
 
