@@ -15,12 +15,12 @@ export declare const IRODORI_V5_TAGS: {
 };
 export declare const IRODORI_V5_SCOPES: {
     readonly whisper: "whisper an utterance or a phrase";
-    readonly emphasis: "highlight a word or short phrase (usually enough instead of stress)";
+    readonly emphasis: "meant to highlight a word or short phrase, but often has no audible effect; do not rely on it";
     readonly soft: "speak softly and gently, usually a sentence or utterance";
     readonly fast: "speed up a clause or sentence";
     readonly slow: "slow down an utterance or stretch a short span";
-    readonly stress: "give one word strong stress (less reliable than emphasis)";
-    readonly forceful: "project a clause or sentence loudly and forcefully";
+    readonly stress: "give one word strong stress (unreliable)";
+    readonly forceful: "raise the volume of a clause or sentence (sounds louder, not more intense); use only for shouting or calling out";
 };
 export declare function isIrodoriV5Id(id: string): boolean;
 /** Match model identifiers, not arbitrary names containing "irodori". */
