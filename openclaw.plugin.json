@@ -8,7 +8,7 @@
   },
   "activation": { "onCapabilities": ["hook"] },
   "skills": [
-    "./skills/sbv2-voice",
+    "./skills/voice",
     "./skills/model-production",
     "./skills/sbv2-model-ops",
     "./skills/irodori-production"
@@ -56,7 +56,7 @@
       "defaultAssistTextWeight": { "type": "number" },
       "pronunciationReplacementsPath": {
         "type": "string",
-        "description": "Bridge pronunciation dictionary: JSON object mapping prose terms to readings. Configure under tts.providers.<provider> for style-bert-vits2, irodori, or speech-cpp. Each provider reads its own configuration per synthesis; ~/ is expanded and relative paths use the Gateway process cwd. Inline pronunciationReplacements take precedence. See skills/sbv2-voice/references/pronunciation-replacements.md. Not an engine user_dict or pitch-accent control."
+        "description": "Bridge pronunciation dictionary: JSON object mapping prose terms to readings. Configure under tts.providers.<provider> for style-bert-vits2, irodori, or speech-cpp. Each provider reads its own configuration per synthesis; ~/ is expanded and relative paths use the Gateway process cwd. Inline pronunciationReplacements take precedence. See skills/voice/references/pronunciation-replacements.md. Not an engine user_dict or pitch-accent control."
       },
       "emotionStatePath": { "type": "string" },
       "emotionProfiles": {
@@ -81,7 +81,7 @@
       },
       "pronunciationReplacements": {
         "type": "object",
-        "description": "Inline prose pronunciation replacements (term -> reading), configured under tts.providers.<provider> for style-bert-vits2, irodori, or speech-cpp. Override matching entries from pronunciationReplacementsPath. Case-sensitive literal replacement, longer keys first; not for URLs, logs, commands, or JSON. See skills/sbv2-voice/references/pronunciation-replacements.md.",
+        "description": "Inline prose pronunciation replacements (term -> reading), configured under tts.providers.<provider> for style-bert-vits2, irodori, or speech-cpp. Override matching entries from pronunciationReplacementsPath. Case-sensitive literal replacement, longer keys first; not for URLs, logs, commands, or JSON. See skills/voice/references/pronunciation-replacements.md.",
         "additionalProperties": { "type": "string" }
       }
     }
@@ -145,7 +145,7 @@
     },
     "pronunciationReplacementsPath": {
       "label": "読み仮名辞書 (pronunciationReplacementsPath)",
-      "help": "実効設定は tts.providers.<provider>。SBV2・Irodori・speech.cppが対応し、各providerの設定は独立。既存JSON辞書を読んで追記し、エンジンのuser_dictやアクセント制御と混同しない。skills/sbv2-voice/references/pronunciation-replacements.md を参照。",
+      "help": "実効設定は tts.providers.<provider>。SBV2・Irodori・speech.cppが対応し、各providerの設定は独立。既存JSON辞書を読んで追記し、エンジンのuser_dictやアクセント制御と混同しない。skills/voice/references/pronunciation-replacements.md を参照。",
       "placeholder": "~/.openclaw/settings/sbv2-pronunciation.json"
     },
     "defaultLanguage": {

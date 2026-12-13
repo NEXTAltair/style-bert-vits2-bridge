@@ -32,7 +32,7 @@ src/index.ts              # definePluginEntry → registerSpeechProvider
 src/sbv2-client.ts        # Pure HTTP client for SBV2 /voice (no SDK deps)
 src/sbv2-client.test.ts   # Unit tests (vitest, fetch mocked)
 src/speech-config.ts      # Sync/async configuration hooks derived from the real SDK
-skills/sbv2-voice/SKILL.md     # Agent guidance skill (frontmatter: name, description)
+skills/voice/SKILL.md     # Agent guidance skill (frontmatter: name, description)
 ```
 
 - `sbv2-client.ts` is intentionally SDK-independent — pure `fetch` + `URL` only
@@ -49,7 +49,7 @@ One-shot TTS via `POST /voice` with query params. Returns `audio/wav` (PCM 16bit
 
 ## Skill format
 
-`skills/sbv2-voice/SKILL.md` requires YAML frontmatter with `name` and `description`. The `skills` array in `openclaw.plugin.json` points to skill directories relative to plugin root.
+`skills/voice/SKILL.md` requires YAML frontmatter with `name` and `description`. The `skills` array in `openclaw.plugin.json` points to skill directories relative to plugin root.
 
 ## Manifest rules
 
