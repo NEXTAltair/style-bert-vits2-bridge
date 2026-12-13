@@ -30,19 +30,19 @@ status: active
 | タグ | 使い分け |
 | --- | --- |
 | `<whisper>…</whisper>` | フレーズや一文をささやく |
-| `<emphasis>…</emphasis>` | 一語や短いフレーズを際立たせる。強調はまずこれ |
+| `<emphasis>…</emphasis>` | 一語や短いフレーズを際立たせるためのタグ。試聴では聞き取れる変化がないことが多く、頼らない |
 | `<soft>…</soft>` | 一文や発話全体を静かに優しく話す。ささやきとは別 |
 | `<fast>…</fast>` | 節や一文を速く読む |
 | `<slow>…</slow>` | 発話をゆっくり読む、短い語句を引き伸ばす |
-| `<stress>…</stress>` | 一語に強くアクセントを置く。`emphasis` より学習例が少ない |
-| `<forceful>…</forceful>` | 節や一文を強く、張った声で発する |
+| `<stress>…</stress>` | 一語に強くアクセントを置く。学習例が少なく不安定 |
+| `<forceful>…</forceful>` | 節や一文の声を大きくする。力強さより音量が上がるだけなので、叫ぶ・呼びかける場面に限る |
 
 **開いたタグは必ず閉じる。** 入れ子は内側から閉じる。閉じ忘れると残りの本文にも効く。`fast` / `slow` は自動長さ予測にも効く。自由形式タグと併用する場合も、必要なものだけを足す。
 
 ```text
 [calm, matter-of-fact]手続きは以上です。[brief pause]ご不明な点は、いつでも聞いてください。
 [playful, teasing]実はね、<whisper>まだ誰にも言ってない</whisper>んだ。[soft breathy giggle]
-[serious]大切なのは<emphasis>順番</emphasis>です。
+[serious]大切なのは、順番です。
 ```
 
 Style captionは発話全体の話し方、Voice captionは参照なしで話者を作る指定。タグは本文内の局所指示に使う。RFモデルは `cfg_scale_tag` でタグの強さを調整できる。MeanFlowは推論時CFGを使わない。試聴・設定は [workflow.md](workflow.md) を参照。
