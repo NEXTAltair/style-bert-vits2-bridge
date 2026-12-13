@@ -26,6 +26,12 @@ class SplitTextTest(unittest.TestCase):
     def test_splits_a_long_sentence_at_commas_then_by_length(self):
         self.assertEqual(server.split_text('ああ、いいいいい', 4), ['ああ、', 'いいいい', 'い'])
 
+    def test_never_cuts_a_square_bracket_tag(self):
+        tag = '[calm, matter-of-fact]'
+        chunks = server.split_text('あ' * 10 + tag + 'い' * 30, 24)
+        self.assertEqual(sum(tag in chunk for chunk in chunks), 1)
+        self.assertEqual(''.join(chunks), 'あ' * 10 + tag + 'い' * 30)
+
     def test_keeps_a_scope_whole(self):
         text = '<whisper>ひみつ。ないしょ。</whisper>おわり。'
         self.assertEqual(server.split_text(text, 8), ['<whisper>ひみつ。ないしょ。</whisper>', 'おわり。'])

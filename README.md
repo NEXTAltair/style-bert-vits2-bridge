@@ -59,7 +59,7 @@ speech.cppで作った `voice.gguf` はそのまま読める（モデルがv5に
   "tts": { "providers": { "speech-cpp": {
     "baseUrl": "http://127.0.0.1:8767",
     "model": "Irodori-TTS-v5-Small-MF",
-    "speakerVoice": "B"
+    "voice": "B"
   } } }
 }
 ```

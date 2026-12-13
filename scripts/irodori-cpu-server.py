@@ -15,6 +15,21 @@ CHUNK_TIMEOUT_S = 90
 MAX_BODY_BYTES = 1 << 20
 OPTIONS = ('seed', 'language', 'instructions', 'speed', 'steps', 'seconds', 'duration_scale')
 SCOPE = re.compile(r'<(/?)[a-z]+>')
+TOKEN = re.compile(r'\[[^\]\n]*\]|.', re.DOTALL)   # a [tag] or one character
+
+
+def split_clauses(sentence, limit):
+    """Cut at commas, then by length, never inside a [tag]."""
+    clauses, current = [], ''
+    for token in TOKEN.findall(sentence):
+        if current and len(current) + len(token) > limit:
+            clauses.append(current)
+            current = ''
+        current += token
+        if token in ('、', ','):
+            clauses.append(current)
+            current = ''
+    return clauses + [current] if current else clauses
 
 
 def split_text(text, limit=CHUNK_CHARS):
@@ -32,8 +47,7 @@ def split_text(text, limit=CHUNK_CHARS):
     parts = []
     for sentence in sentences:
         if len(sentence) > limit and not SCOPE.search(sentence):
-            for clause in re.findall(r'[^、,]*[、,]|[^、,]+$', sentence):
-                parts += [clause[i:i + limit] for i in range(0, len(clause), limit)]
+            parts += split_clauses(sentence, limit)
         else:
             parts.append(sentence)
     chunks = []
