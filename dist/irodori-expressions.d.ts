@@ -22,6 +22,7 @@ export declare const IRODORI_V5_SCOPES: {
     readonly stress: "give one word strong stress (less reliable than emphasis)";
     readonly forceful: "project a clause or sentence loudly and forcefully";
 };
+export declare function isIrodoriV5Id(id: string): boolean;
 /** Match model identifiers, not arbitrary names containing "irodori". */
 export declare function isIrodoriModel(model: unknown): boolean;
 export type IrodoriExpressionContext = {

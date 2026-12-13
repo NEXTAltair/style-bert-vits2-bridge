@@ -13,6 +13,7 @@
     "dist",
     "scripts/*.mjs",
     "scripts/irodori-workflow.py",
+    "scripts/irodori-cpu-server.py",
     "openclaw.plugin.json",
     "skills",
     "doc",

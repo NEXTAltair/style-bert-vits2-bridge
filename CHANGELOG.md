@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Added `scripts/irodori-cpu-server.py`, an HTTP front for the CPU-only irodori-cpu runtime that the `speech-cpp` provider can call.
+- With `irodoriExpressionVersion: 5`, `speech-cpp` now offers v5 tags when the model is an explicit Irodori v5 ID. v4 models keep emoji.
+
 ## 0.5.2 - 2026-11-19
 
 ### Fixed
