@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-An OpenClaw plugin that bridges to a running Style-Bert-VITS2 API server for speech generation. It registers a speech provider via `api.registerSpeechProvider()` that calls SBV2's `POST /voice` endpoint and returns WAV audio. A bundled `skills/sbv2-voice` skill guides the agent on model/style/speaker selection.
+"Local Voice Bridge": an OpenClaw plugin for local Japanese speech engines. It registers three speech providers via `api.registerSpeechProvider()`: `irodori` (Irodori server), `speech-cpp` (speech.cpp or `scripts/irodori-cpu-server.py`), and `style-bert-vits2` (SBV2 `POST /voice`), plus voice-production CLIs and bundled skills. The plugin id, package name, repository and CLI keep the historical `style-bert-vits2-bridge` / `sbv2-bridge` names on purpose; do not rename them.
 
 ## Commands
 

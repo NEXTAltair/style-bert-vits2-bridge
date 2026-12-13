@@ -606,7 +606,7 @@ export function buildSbv2SpeechProvider(options = {}) {
 }
 export default definePluginEntry({
     id: "style-bert-vits2-bridge",
-    name: "Style-Bert-VITS2 Bridge",
+    name: "Local Voice Bridge",
     description: "Bridge OpenClaw to a Style-Bert-VITS2 API server for speech generation.",
     register(api) {
         // CLI metadata / setup-only loads expose no runtime; this plugin has no CLI
