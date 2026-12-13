@@ -5,7 +5,7 @@
 ### Changed
 
 - Show the plugin as "Local Voice Bridge" and describe it as a bridge for Irodori-TTS and Style-Bert-VITS2. The plugin id, package name, repository and `sbv2-bridge` CLI keep their names, so existing configuration is unchanged.
-- Rename the bundled `voice` skill to `sbv2-voice`. Plugin skills have the lowest precedence, so any same-named skill in a workspace, `~/.agents/skills` or the managed skills folder (for example an unrelated `voice` skill installed from ClawHub) silently replaced it.
+- Rename the bundled `voice` skill to `sbv2-voice` (the `name` in its SKILL.md). Its folder stays `skills/voice`, so the manifest's skill paths and the accepted plugin capabilities do not change. Plugin skills have the lowest precedence, so any same-named skill in a workspace, `~/.agents/skills` or the managed skills folder (for example an unrelated `voice` skill installed from ClawHub) silently replaced it.
 
 ## 0.6.0 - 2026-12-13
 
