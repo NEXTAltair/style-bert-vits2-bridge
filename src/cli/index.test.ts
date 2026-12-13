@@ -654,6 +654,8 @@ fs.writeFileSync(path.join(outputDir, "recipe.json"), JSON.stringify({ method: p
 `,
     );
     chmodSync(fakeUv, 0o755);
+    // The fake is CommonJS; keep a "type": "module" package.json above TMPDIR from changing that.
+    writeFileSync(path.join(path.dirname(fakeUv), "package.json"), '{"type":"commonjs"}\n');
 
     const previousPath = process.env.PATH;
     process.env.PATH = `${binRoot}:${previousPath ?? ""}`;
@@ -752,6 +754,8 @@ fs.writeFileSync(path.join(outputDir, "recipe.json"), JSON.stringify({ method: p
 `,
     );
     chmodSync(fakeUv, 0o755);
+    // The fake is CommonJS; keep a "type": "module" package.json above TMPDIR from changing that.
+    writeFileSync(path.join(path.dirname(fakeUv), "package.json"), '{"type":"commonjs"}\n');
 
     const previousPath = process.env.PATH;
     process.env.PATH = `${binRoot}:${previousPath ?? ""}`;
@@ -1041,6 +1045,8 @@ if (args.includes("transcribe.py")) {
 `,
     );
     chmodSync(fakeUv, 0o755);
+    // The fake is CommonJS; keep a "type": "module" package.json above TMPDIR from changing that.
+    writeFileSync(path.join(path.dirname(fakeUv), "package.json"), '{"type":"commonjs"}\n');
 
     const previousPath = process.env.PATH;
     process.env.PATH = `${binRoot}:${previousPath ?? ""}`;
@@ -1203,6 +1209,8 @@ if (args.includes("resample.py")) {
 `,
     );
     chmodSync(fakeUv, 0o755);
+    // The fake is CommonJS; keep a "type": "module" package.json above TMPDIR from changing that.
+    writeFileSync(path.join(path.dirname(fakeUv), "package.json"), '{"type":"commonjs"}\n');
 
     const ingestOut = createWriter();
     await expect(
