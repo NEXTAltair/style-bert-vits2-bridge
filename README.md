@@ -43,6 +43,29 @@ provider IDは `irodori` と `speech-cpp`。どちらも `POST /v1/audio/speech`
 
 `irodori` は作者提供の別プロジェクト [Irodori-TTS-Server](https://github.com/Aratako/Irodori-TTS-Server) 用で、GradioのURLではありません。学習後の `irodori export` は参照/embedding/LoRAを含む設定案を出します。APIサーバーにも同じ基盤checkpointと参照ファイルが必要です。認証がある場合はprovider設定の `apiKey` に対応します。
 
+### irodori-cpu（GPUを使わない読み上げ）
+
+[irodori-cpu](https://github.com/nyosegawa/irodori-cpu) はIrodori v5をCPUだけで動かす。HTTPサーバーを持たないので、同梱の `scripts/irodori-cpu-server.py` が `worker` を1本常駐させ、`speech-cpp` providerから呼べるようにする。AVX-512のないCPUでは数倍遅い。
+
+```bash
+irodori-cpu pull irodori-tts-v5-mf
+python3 scripts/irodori-cpu-server.py --voice B=/path/to/B.voice.gguf --precision int8 --seed 42
+```
+
+speech.cppで作った `voice.gguf` はそのまま読める（モデルがv5になるため声の聞こえ方は変わりうる）。`--precision int8` はAVX512_VNNIが必要。長文は120字前後に分けて合成し、1つのWAVで返す。
+
+```json
+{
+  "tts": { "providers": { "speech-cpp": {
+    "baseUrl": "http://127.0.0.1:8767",
+    "model": "Irodori-TTS-v5-Small-MF",
+    "speakerVoice": "B"
+  } } }
+}
+```
+
+表現ガイドを使う場合はプラグイン設定 `irodoriExpressionVersion: 5` も指定する。常駐はsystemdのuser serviceの `ExecStart` に上のコマンドを絶対パスで書く。
+
 ### Irodori-TTS v5 Server
 
 v5サーバーはv4以前のcheckpointを読み込めない。v4サーバーとspeech.cppは従来設定のまま使い、v5サーバーに切り替える場合だけ `tts.providers.irodori` に次のように設定する。`model` はサーバーのAPI名で、checkpoint名とは別。

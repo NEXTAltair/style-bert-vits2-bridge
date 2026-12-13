@@ -1,4 +1,4 @@
-import { buildIrodoriExpressionPrompt } from "./irodori-expressions.js";
+import { buildIrodoriExpressionPrompt, isIrodoriV5Id } from "./irodori-expressions.js";
 function readContext(value) {
     if (!value || typeof value !== "object" || Array.isArray(value))
         return undefined;
@@ -53,7 +53,9 @@ export function registerIrodoriExpressionHook(api) {
             if (!context)
                 return;
             const hint = buildIrodoriExpressionPrompt({ ...context,
-                expressionVersion: context.provider === "irodori" && api.pluginConfig?.irodoriExpressionVersion === 5 ? 5 : 4,
+                // speech-cpp follows the served model: v4 IDs keep emoji even when 5 is selected.
+                expressionVersion: api.pluginConfig?.irodoriExpressionVersion === 5
+                    && (context.provider === "irodori" || isIrodoriV5Id(context.model?.trim().toLowerCase() ?? "")) ? 5 : 4,
             });
             return hint ? { appendSystemContext: hint } : undefined;
         }

@@ -46,6 +46,8 @@ describe("opt-in Irodori prompt hook", () => {
     expect((await f.run())?.appendSystemContext).not.toContain("👂:");
     f.prepare.mockResolvedValue({ ...ready, provider: "speech-cpp", model: "irodori-tts" });
     expect((await f.run())?.appendSystemContext).toContain("👂:");
+    f.prepare.mockResolvedValue({ ...ready, provider: "speech-cpp", model: "Irodori-TTS-v5-Small-MF" });
+    expect((await f.run())?.appendSystemContext).toContain("<whisper>");
   });
   it("does not read session state for a turn without a session key", async () => {
     const f = fixture(); expect(await f.run({ agentId: "main" })).toBeDefined();

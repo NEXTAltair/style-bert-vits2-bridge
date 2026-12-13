@@ -76,7 +76,7 @@ export const IRODORI_V5_SCOPES = {
 const IRODORI_ALIAS = /^irodori-tts(?:-mf|-large)?(?::(?:f16|q8_0|q6_k|q5_k|q4_k))?$/;
 const IRODORI_V4_ID = /^(?:aratako\/)?irodori-tts-v(?:4\.1-small(?:-mf)?|4-small|4-large)(?:-quantized)?$/;
 const IRODORI_V4_GGUF = /^irodori-tts-(?:859m-v4\.1|866m-mf-v4\.1|3\.4b-v4)-(?:f16|q8_0|q6_k|q5_k|q4_k)\.gguf$/;
-function isIrodoriV5Id(id) {
+export function isIrodoriV5Id(id) {
     return /^(?:aratako\/)?irodori-tts-v5-small(?:-mf)?$/.test(id)
         || /^(?:aratako\/)?irodori-tts-v5-small(?:-mf)?-quantized(?:\/(?:int8-weight-only|int8-dynamic|int4-weight-only|float8-weight-only|float8-dynamic))?$/.test(id)
         || /^(?:[a-z0-9_-]+\/)?irodori-tts-v5-small(?:-mf|-sref)?-gguf$/.test(id)
@@ -98,11 +98,12 @@ export function buildIrodoriExpressionPrompt(context) {
         return undefined;
     if (context.provider === "irodori" && context.model && !isIrodoriModel(context.model))
         return undefined;
-    if (context.expressionVersion === 5 && context.provider !== "irodori")
-        return undefined;
     const id = context.model?.trim().toLowerCase() ?? "";
-    // A recognized v5 name does not prove that a particular speech.cpp build
-    // implements v5 tags. Never apply the v4 emoji catalog to an explicit v5 ID.
+    // speech-cpp takes v5 tags only for an explicit v5 ID: an alias does not say which
+    // model is served. A v5 name alone does not prove the server implements tags, so
+    // the operator opts in, and the v4 emoji catalog never applies to a v5 ID.
+    if (context.expressionVersion === 5 && context.provider === "speech-cpp" && !isIrodoriV5Id(id))
+        return undefined;
     if (isIrodoriV5Id(id) && context.expressionVersion !== 5)
         return undefined;
     if (context.expressionVersion === 5 && (IRODORI_V4_ID.test(id) || IRODORI_V4_GGUF.test(id)))

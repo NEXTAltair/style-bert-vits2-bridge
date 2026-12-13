@@ -55,7 +55,7 @@ describe("Irodori expression catalog", () => {
     expect(buildIrodoriExpressionPrompt({ ...context, model, expressionVersion: 5 })).toContain("[calm, matter-of-fact]");
     expect(buildIrodoriExpressionPrompt({ ...context, model })).toBeUndefined();
     expect(buildIrodoriExpressionPrompt({ ...context, model, provider: "speech-cpp" })).toBeUndefined();
-    expect(buildIrodoriExpressionPrompt({ ...context, model, provider: "speech-cpp", expressionVersion: 5 })).toBeUndefined();
+    expect(buildIrodoriExpressionPrompt({ ...context, model, provider: "speech-cpp", expressionVersion: 5 })).toContain("<whisper>");
   });
 
   it.each([undefined, "", "qwen3-tts-1.7b", "qwen-irodori-tts", "other", "irodori-tts-unknown", "Irodori-TTS-v99-Small", "Aratako/Irodori-TTS-v5-Small-Quantized/garbage",

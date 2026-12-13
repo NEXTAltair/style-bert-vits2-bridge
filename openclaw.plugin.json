@@ -19,7 +19,7 @@
     "properties": {
       "irodoriExpressionVersion": {
         "type": "integer", "enum": [4, 5], "default": 4,
-        "description": "Expression syntax for the Irodori server provider. Select 5 only for a v5 server; speech.cpp v4 remains unchanged."
+        "description": "Expression syntax for the Irodori server provider. Select 5 only for a v5 server. It also applies to speech-cpp when the model is an explicit Irodori v5 ID (irodori-cpu); v4 models keep emoji."
       },
       "irodoriExpressiveText": {
         "type": "boolean",
@@ -89,7 +89,7 @@
   "uiHints": {
     "irodoriExpressionVersion": {
       "label": "Irodoriの読み上げ表現バージョン",
-      "help": "既定の4は絵文字、5は英語のインラインタグを案内します。5は公式Irodori v5サーバー利用時のみ選択してください。APIバージョンやspeech.cppの設定は変更しません。"
+      "help": "既定の4は絵文字、5は英語のインラインタグを案内します。5は公式Irodori v5サーバー、またはirodori-cpu（speech-cppでv5のモデル名を指定）の利用時に選択してください。APIバージョンやspeech.cppの設定は変更しません。"
     },
     "irodoriExpressiveText": {
       "label": "Irodori表現付き読み上げ本文",
