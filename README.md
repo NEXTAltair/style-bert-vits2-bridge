@@ -55,6 +55,13 @@ irodori-cpu pull irodori-tts-v5-mf
 python3 scripts/irodori-cpu-server.py --voice B=/path/to/B.voice.gguf --precision int8 --seed 42
 ```
 
+irodori-cpu 0.2.0以降はDeNAのPDD蒸留版 `irodori-tts-v5-pdd4` / `irodori-tts-v5-pdd2` も動く。PDD版には蒸留したcodec decoderも入っていて、`--codec-decoder w768-48k` を付けるとリクエストの既定になる（リクエストの `codec_decoder` が優先）。PDD4+`w768-48k` はAVX-512の16スレッドでMFの約1.3〜1.4倍速かった。PDD2はさらに速いが、長い文章の続きを話させると崩れやすい（irodori-cpuのREADME）。v5判定は `irodori-tts-v5-pdd4` などirodori-cpuのモデル名、`dena-ai/Irodori-TTS-v5-Small-PDD-4step` とそのGGUFも受け付ける。
+
+```bash
+irodori-cpu pull irodori-tts-v5-pdd4
+python3 scripts/irodori-cpu-server.py --model irodori-tts-v5-pdd4 --codec-decoder w768-48k --voice B=/path/to/B.voice.gguf --precision int8 --seed 42
+```
+
 speech.cppで作った `voice.gguf` はそのまま読める（モデルがv5になるため声の聞こえ方は変わりうる）。`--precision int8` はAVX512_VNNIが必要。長文は120字前後に分けて合成し、1つのWAVで返す。
 
 ```json

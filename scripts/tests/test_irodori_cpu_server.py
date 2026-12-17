@@ -14,6 +14,9 @@ for line in sys.stdin:
     if r["text"] == "boom":
         print(json.dumps({"type": "error", "id": r["id"], "error": {"message": "refused"}}), flush=True)
         continue
+    if r.get("codec_decoder"):
+        print(json.dumps({"type": "error", "id": r["id"], "error": {"message": "decoder " + r["codec_decoder"]}}), flush=True)
+        continue
     print(json.dumps({"type": "chunk", "id": r["id"], "pcm": base64.b64encode(b"\\x01\\x00" * len(r["text"])).decode()}), flush=True)
     print(json.dumps({"type": "end", "id": r["id"]}), flush=True)
 '''
@@ -95,6 +98,28 @@ class ArgumentsTest(unittest.TestCase):
         self.assertEqual(command[1:3], ['worker', 'irodori-tts-v5-mf'])
         self.assertIn(f'B={voice.name}', command)
         self.assertEqual(command[command.index('--threads') + 1], '16')
+
+
+class DefaultsTest(unittest.TestCase):
+    def test_passes_codec_decoder_from_flag_and_request(self):
+        worker = server.Worker([sys.executable, '-c', FAKE_WORKER])
+        http = server.build_server(worker, ['B'], 0, codec_decoder='w768-48k')
+        threading.Thread(target=http.serve_forever, daemon=True).start()
+        try:
+            url = f'http://127.0.0.1:{http.server_address[1]}/v1/audio/speech'
+            for body, expected in (({}, 'w768-48k'), ({'codec_decoder': 'w384-48k'}, 'w384-48k')):
+                request = urllib.request.Request(url, json.dumps({'input': 'あ', 'voice': 'B', **body}).encode(),
+                                                 {'Content-Type': 'application/json'})
+                with self.assertRaises(urllib.error.HTTPError) as caught:
+                    urllib.request.urlopen(request, timeout=10)
+                with caught.exception as error:
+                    self.assertIn(f'decoder {expected}', error.read().decode())
+        finally:
+            http.shutdown()
+            http.server_close()
+            worker.proc.stdin.close()
+            worker.proc.wait(5)
+            worker.proc.stdout.close()
 
 
 if __name__ == '__main__':

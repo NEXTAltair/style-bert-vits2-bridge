@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added
+
+- Recognize irodori-cpu's model names (`irodori-tts-v5`, `irodori-tts-v5-mf`, `irodori-tts-v5-pdd4`, `irodori-tts-v5-pdd2`) and DeNA's PDD distillations of v5-Small (`dena-ai/Irodori-TTS-v5-Small-PDD-4step`/`-2step`, their GGUF repositories and files) as Irodori v5, so the v5 expression guidance applies to them.
+- `scripts/irodori-cpu-server.py --codec-decoder NAME` sets the codec decoder for requests that do not give one, and requests may pass `codec_decoder` (irodori-cpu 0.2.0, whose PDD files also hold DeNA's distilled `w768-48k` and `w384-48k` decoders).
+
 ### Changed
 
 - Show the plugin as "Local Voice Bridge" and describe it as a bridge for Irodori-TTS and Style-Bert-VITS2. The plugin id, package name, repository and `sbv2-bridge` CLI keep their names, so existing configuration is unchanged.
