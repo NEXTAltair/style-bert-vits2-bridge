@@ -101,7 +101,6 @@ export function readIrodoriV5TagStyle(value) {
 const V5_ACTING_GUIDE = [
     "For an emotional line, do not use a bare emotion tag such as [sad]: it tends to sound flat and robotic. Put the emotion together with the acting it implies in one bracket, e.g. [sad, trembling, hesitant], [cheerful, upbeat, breathless], [angry, firm, strained], [shy, flustered, hesitant], [weary, breathy, drawn-out], and add the sound that goes with it where it happens, e.g. [soft breathy sigh], [soft breathy giggle], [sharp inhale], [sobbing].",
 ];
-// Whether the scope also wraps the bracket tags made no audible difference, so one form is taught.
 const V5_SCOPE_GUIDE = "Then wrap the emotional words in the scope tag that fits the acting: <soft> for gentle or sad, <whisper> for secrets, <slow> for weary or solemn, <fast> for excited or flustered, <forceful> only for shouting. Keep the bracket tags before the scope, e.g. [sad, trembling, hesitant][soft breathy sigh]<soft>ごめんね。もう、会えないんだ。</soft>";
 /** Pure prompt builder: host owns routing, preferences and delivery eligibility. */
 export function buildIrodoriExpressionPrompt(context) {

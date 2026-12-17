@@ -754,7 +754,6 @@ def tag_variant(scene: dict, style: str) -> str:
     if style == "acting":
         return lead + before + text + after
     if style == "scoped":   # tags outside, the spoken words inside the scope
-        # Wrapping the bracket tags inside the scope as well sounded the same (2026-12-18, v5-PDD4).
         return lead + before + open_tag + text + close_tag + after
     raise ValueError(f"Unknown tag style: {style}")
 
