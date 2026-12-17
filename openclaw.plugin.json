@@ -2,7 +2,7 @@
   "id": "style-bert-vits2-bridge",
   "name": "Local Voice Bridge",
   "description": "Local speech and voice-production bridge for Irodori-TTS (irodori-cpu, speech.cpp, Irodori server) and Style-Bert-VITS2.",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "contracts": {
     "speechProviders": ["style-bert-vits2", "irodori", "speech-cpp"]
   },

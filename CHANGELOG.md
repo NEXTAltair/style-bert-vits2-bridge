@@ -2,15 +2,17 @@
 
 ## Unreleased
 
+## 0.7.0 - 2026-12-17
+
 ### Added
 
-- Recognize irodori-cpu's model names (`irodori-tts-v5`, `irodori-tts-v5-mf`, `irodori-tts-v5-pdd4`, `irodori-tts-v5-pdd2`) and DeNA's PDD distillations of v5-Small (`dena-ai/Irodori-TTS-v5-Small-PDD-4step`/`-2step`, their GGUF repositories and files) as Irodori v5, so the v5 expression guidance applies to them.
-- `scripts/irodori-cpu-server.py --codec-decoder NAME` sets the codec decoder for requests that do not give one, and requests may pass `codec_decoder` (irodori-cpu 0.2.0, whose PDD files also hold DeNA's distilled `w768-48k` and `w384-48k` decoders).
+- Recognize irodori-cpu's model names (`irodori-tts-v5`, `irodori-tts-v5-mf`, `irodori-tts-v5-pdd4`, `irodori-tts-v5-pdd2`) and DeNA's PDD distillations of v5-Small (`dena-ai/Irodori-TTS-v5-Small-PDD-4step`/`-2step`, their GGUF repositories and files) as Irodori v5, so the v5 expression guidance applies to them (#114).
+- `scripts/irodori-cpu-server.py --codec-decoder NAME` sets the codec decoder for requests that do not give one, and requests may pass `codec_decoder` (irodori-cpu 0.2.0, whose PDD files also hold DeNA's distilled `w768-48k` and `w384-48k` decoders) (#114).
 
 ### Changed
 
-- Show the plugin as "Local Voice Bridge" and describe it as a bridge for Irodori-TTS and Style-Bert-VITS2. The plugin id, package name, repository and `sbv2-bridge` CLI keep their names, so existing configuration is unchanged.
-- Rename the bundled `voice` skill to `sbv2-voice` (the `name` in its SKILL.md). Its folder stays `skills/voice`, so the manifest's skill paths and the accepted plugin capabilities do not change. Plugin skills have the lowest precedence, so any same-named skill in a workspace, `~/.agents/skills` or the managed skills folder (for example an unrelated `voice` skill installed from ClawHub) silently replaced it.
+- Show the plugin as "Local Voice Bridge" and describe it as a bridge for Irodori-TTS and Style-Bert-VITS2. The plugin id, package name, repository and `sbv2-bridge` CLI keep their names, so existing configuration is unchanged (#112).
+- Rename the bundled `voice` skill to `sbv2-voice` (the `name` in its SKILL.md). Its folder stays `skills/voice`, so the manifest's skill paths and the accepted plugin capabilities do not change. Plugin skills have the lowest precedence, so any same-named skill in a workspace, `~/.agents/skills` or the managed skills folder (for example an unrelated `voice` skill installed from ClawHub) silently replaced it (#111, #113).
 
 ## 0.6.0 - 2026-12-13
 
