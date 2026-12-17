@@ -7,7 +7,7 @@ Only registered voices are served; an unknown voice is an error, never replaced.
 
     irodori-cpu-server.py --voice NAME=/path/to/name.voice.gguf [--port 8767]
 """
-import argparse, base64, io, json, os, re, subprocess, sys, threading, wave
+import argparse, base64, io, json, os, re, subprocess, sys, threading, time, wave
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 CHUNK_CHARS = 120          # keeps each worker request well under its 60 s / 256 token limits
@@ -146,7 +146,12 @@ def build_server(worker, voices, port, seed=None, codec_decoder=None):
                 if body.get('response_format', 'wav') != 'wav':
                     raise ValueError('only wav is served')
                 options = {**defaults, **{k: body[k] for k in OPTIONS if k in body}}
+                started = time.monotonic()
                 pcm = b''.join(worker.synthesize(chunk, voice, options) for chunk in chunks)
+                elapsed = time.monotonic() - started
+                seconds = len(pcm) / 2 / worker.rate
+                print(f'synthesized {len(body["input"])} chars in {len(chunks)} chunks: {seconds:.2f} s of audio '
+                      f'in {elapsed:.2f} s ({seconds / elapsed if elapsed else 0:.1f}x real time)', flush=True)
             except ConnectionError as error:
                 self.fail(500, str(error))
                 print(f'{error}; stopping so the service manager restarts it', file=sys.stderr, flush=True)
