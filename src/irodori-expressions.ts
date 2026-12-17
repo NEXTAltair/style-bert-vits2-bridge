@@ -100,6 +100,23 @@ export function isIrodoriModel(model: unknown): boolean {
   return IRODORI_ALIAS.test(id) || IRODORI_V4_ID.test(id) || IRODORI_V4_GGUF.test(id) || isIrodoriV5Id(id);
 }
 
+/** How the v5 guide asks for emotion: a bare tone tag, tone + acting, or tone + acting in a scope. */
+export const IRODORI_V5_TAG_STYLES = ["basic", "acting", "scoped", "wrapped"] as const;
+export type IrodoriV5TagStyle = (typeof IRODORI_V5_TAG_STYLES)[number];
+
+export function readIrodoriV5TagStyle(value: unknown): IrodoriV5TagStyle {
+  return IRODORI_V5_TAG_STYLES.includes(value as IrodoriV5TagStyle) ? value as IrodoriV5TagStyle : "basic";
+}
+
+const V5_ACTING_GUIDE = [
+  "For an emotional line, do not use a bare emotion tag such as [sad]: it tends to sound flat and robotic. Put the emotion together with the acting it implies in one bracket, e.g. [sad, trembling, hesitant], [cheerful, upbeat, breathless], [angry, firm, strained], [shy, flustered, hesitant], [weary, breathy, drawn-out], and add the sound that goes with it where it happens, e.g. [soft breathy sigh], [soft breathy giggle], [sharp inhale], [sobbing].",
+];
+
+const V5_SCOPE_GUIDE: Record<"scoped" | "wrapped", string> = {
+  scoped: "Then wrap the emotional words in the scope tag that fits the acting: <soft> for gentle or sad, <whisper> for secrets, <slow> for weary or solemn, <fast> for excited or flustered, <forceful> only for shouting. Keep the bracket tags before the scope, e.g. [sad, trembling, hesitant][soft breathy sigh]<soft>ごめんね。もう、会えないんだ。</soft>",
+  wrapped: "Then wrap the emotional span, bracket tags included, in the scope tag that fits the acting: <soft> for gentle or sad, <whisper> for secrets, <slow> for weary or solemn, <fast> for excited or flustered, <forceful> only for shouting, e.g. <soft>[sad, trembling, hesitant][soft breathy sigh]ごめんね。もう、会えないんだ。</soft>",
+};
+
 export type IrodoriExpressionContext = {
   provider: string;
   model?: string;
@@ -110,6 +127,8 @@ export type IrodoriExpressionContext = {
   speechEligible: boolean;
   structuredDelivery?: boolean;
   expressionVersion?: 4 | 5;
+  /** v5 only; "basic" keeps the single-tone-tag guidance. */
+  v5TagStyle?: IrodoriV5TagStyle;
 };
 
 /** Pure prompt builder: host owns routing, preferences and delivery eligibility. */
@@ -137,6 +156,11 @@ export function buildIrodoriExpressionPrompt(context: IrodoriExpressionContext):
     ...(context.expressionVersion === 5 ? [
       "Use Irodori v5 tags, not emoji: emoji are not control tokens in v5. Untagged text tends to sound flat even with a Style caption; when expression is wanted, start with one suitable delivery tag such as [calm, matter-of-fact]. Plain text is fine for neutral reading.",
       "Use short lowercase English descriptions. A delivery tag colors the following words; put an event such as [soft breathy giggle] or [pause] exactly where it should occur. Use tags sparingly, never stuff them in or duplicate user-supplied tags.",
+      ...(context.v5TagStyle && context.v5TagStyle !== "basic" ? [
+        ...V5_ACTING_GUIDE,
+        ...(context.v5TagStyle === "acting" ? [] : [V5_SCOPE_GUIDE[context.v5TagStyle]]),
+        "Neutral, informational sentences stay untagged or take one calm delivery tag; save the layered acting for lines that carry feeling.",
+      ] : []),
       "Frequent free-form tag examples (not a closed vocabulary):",
       ...Object.entries(IRODORI_V5_TAGS).map(([group, tags]) => `${group}: ${tags.map((tag) => `[${tag}]`).join(", ")}`),
       "Use scoped tags for exact spans; always close every tag and keep nesting balanced:",

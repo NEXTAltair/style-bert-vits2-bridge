@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildIrodoriExpressionPrompt, isIrodoriModel, IRODORI_ANNOTATIONS,
   IRODORI_EXPRESSIONS, IRODORI_UNDOCUMENTED_ANNOTATIONS, IRODORI_V5_TAGS, IRODORI_V5_SCOPES,
+  readIrodoriV5TagStyle,
   type IrodoriExpressionContext,
 } from "./irodori-expressions.js";
 
@@ -89,6 +90,23 @@ describe("Irodori expression catalog", () => {
     expect(buildIrodoriExpressionPrompt({ ...context, model: "Aratako/Irodori-TTS-v4.1-Small", expressionVersion: 5 })).toBeUndefined();
     expect(prompt).not.toContain("👂:");
     expect(buildIrodoriExpressionPrompt({ ...context, provider: "speech-cpp", model: "irodori-tts", expressionVersion: 5 })).toBeUndefined();
+  });
+
+  it("layers acting and scope guidance only when a v5 tag style is chosen", () => {
+    const v5 = { ...context, expressionVersion: 5 as const };
+    const basic = buildIrodoriExpressionPrompt(v5)!;
+    expect(buildIrodoriExpressionPrompt({ ...v5, v5TagStyle: "basic" })).toBe(basic);
+    expect(basic).not.toContain("bare emotion tag");
+    const acting = buildIrodoriExpressionPrompt({ ...v5, v5TagStyle: "acting" })!;
+    expect(acting).toContain("[sad, trembling, hesitant]");
+    expect(acting).not.toContain("Then wrap");
+    expect(buildIrodoriExpressionPrompt({ ...v5, v5TagStyle: "scoped" })).toContain("[soft breathy sigh]<soft>");
+    expect(buildIrodoriExpressionPrompt({ ...v5, v5TagStyle: "wrapped" })).toContain("<soft>[sad, trembling, hesitant]");
+    // v4 keeps the emoji guide whatever the v5 style says.
+    expect(buildIrodoriExpressionPrompt({ ...context, v5TagStyle: "scoped" })).not.toContain("bare emotion tag");
+    expect(readIrodoriV5TagStyle("wrapped")).toBe("wrapped");
+    expect(readIrodoriV5TagStyle("loud")).toBe("basic");
+    expect(readIrodoriV5TagStyle(undefined)).toBe("basic");
   });
 
   it("keeps tagged-mode selection explicit rather than triggering every reply", () => {

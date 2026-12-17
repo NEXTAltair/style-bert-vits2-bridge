@@ -536,5 +536,91 @@ else:
         self.assertFalse((dest / "profile.json").exists())
 
 
+class TagCompareTests(unittest.TestCase):
+    scene = {"name": "sad", "text": "ごめんね。", "emotion": "sad", "acting": "trembling, hesitant",
+             "before": "soft breathy sigh", "scope": "soft"}
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+
+    def test_styles_layer_the_same_line(self):
+        scene = workflow.read_tag_scene(self.scene, 1)
+        variants = {style: workflow.tag_variant(scene, style) for style in workflow.TAG_STYLES}
+        self.assertEqual(variants, {
+            "plain": "ごめんね。",
+            "emotion": "[sad]ごめんね。",
+            "acting": "[sad, trembling, hesitant][soft breathy sigh]ごめんね。",
+            "scoped": "[sad, trembling, hesitant][soft breathy sigh]<soft>ごめんね。</soft>",
+            "wrapped": "<soft>[sad, trembling, hesitant][soft breathy sigh]ごめんね。</soft>",
+        })
+        for raw in workflow.TAG_SCENES:
+            workflow.read_tag_scene(raw, 1)
+
+    def test_rejects_scenes_that_would_send_broken_tags(self):
+        for patch in ({"text": "[sad]ごめん"}, {"scope": "loud"}, {"emotion": "Sad]"}, {"acting": ["<soft>"]}, {"name": "../x"}):
+            with self.assertRaises(ValueError):
+                workflow.read_tag_scene({**self.scene, **patch}, 1)
+
+    def test_reads_scenes_from_json_array_or_jsonl(self):
+        array, lines = self.root / "a.json", self.root / "b.jsonl"
+        array.write_text(json.dumps([self.scene], ensure_ascii=False), encoding="utf-8")
+        lines.write_text(json.dumps(self.scene, ensure_ascii=False) + "\n\n", encoding="utf-8")
+        self.assertEqual(workflow.read_tag_scenes(str(array)), workflow.read_tag_scenes(str(lines)))
+
+    def test_synthesizes_every_style_with_fixed_voice_and_seed(self):
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        import threading
+        requests = []
+        audio = io.BytesIO()
+        with wave.open(audio, "wb") as stream:
+            stream.setnchannels(1); stream.setsampwidth(2); stream.setframerate(24000)
+            stream.writeframes(b"\0\1" * 2400)
+
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+
+            def respond(self, body, kind):
+                self.send_response(200)
+                self.send_header("Content-Type", kind)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def do_GET(self):
+                self.respond(json.dumps({"data": [{"id": "irodori-tts-v5-pdd4", "speech": {"voices": [{"name": "B"}]}}]}).encode(), "application/json")
+
+            def do_POST(self):
+                requests.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
+                self.respond(audio.getvalue(), "audio/wav")
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.shutdown)
+        scenes = self.root / "scenes.json"
+        scenes.write_text(json.dumps([self.scene], ensure_ascii=False), encoding="utf-8")
+        dest = self.root / "out"
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = workflow.main(["tag-compare", "--base-url", f"http://127.0.0.1:{server.server_port}/v1",
+                                  "--scenes", str(scenes), "--line", "[calm]そのまま", "--join",
+                                  "--request-json", '{"instructions": "落ち着いて"}', "--output-dir", str(dest)])
+        self.assertEqual(code, 0)
+        result = json.loads(out.getvalue())
+        self.assertEqual(result["state"], "succeeded")
+        self.assertEqual([r["input"] for r in requests][-1], "[calm]そのまま")
+        self.assertEqual({(r["voice"], r["seed"], r["model"], r["instructions"]) for r in requests},
+                         {("B", 42, "irodori-tts-v5-pdd4", "落ち着いて")})
+        self.assertEqual(len(requests), len(workflow.TAG_STYLES) + 1)
+        self.assertTrue((dest / "01-sad-scoped.wav").is_file())
+        joined = dest / "01-sad-all.wav"
+        with wave.open(str(joined), "rb") as stream:
+            self.assertGreater(stream.getnframes(), 2400 * len(workflow.TAG_STYLES))
+        self.assertEqual(result["joined"][0]["order"], list(workflow.TAG_STYLES))
+        self.assertTrue((dest / "tag-compare.json").is_file())
+
+
 if __name__ == "__main__":
     unittest.main()

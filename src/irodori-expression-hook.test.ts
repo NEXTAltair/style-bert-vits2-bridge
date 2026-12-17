@@ -8,7 +8,7 @@ type Hook = (event: { prompt: string; messages: unknown[] }, ctx: {
   hookInvocation?: { assertActive: () => void };
 }) => Promise<{ appendSystemContext: string } | undefined>;
 const ready = { version: 1, ready: true, auto: "always", provider: "irodori", model: "irodori-tts", allowText: true, maxLength: 400 };
-function fixture(enabled = true, supported = true, version: 4 | 5 = 4) {
+function fixture(enabled = true, supported = true, version: 4 | 5 = 4, tagStyle?: string) {
   const prepare = vi.fn().mockResolvedValue(ready);
   const warn = vi.fn();
   const getSessionEntryAsync = vi.fn().mockResolvedValue({ ttsAuto: "tagged" });
@@ -17,7 +17,7 @@ function fixture(enabled = true, supported = true, version: 4 | 5 = 4) {
   let hook: Hook | undefined;
   const on = vi.fn((name: string, handler: Hook) => { expect(name).toBe("before_prompt_build"); hook = handler; });
   // The fixture supplies only the public operations this registration uses.
-  const api = { pluginConfig: { irodoriExpressiveText: enabled, irodoriExpressionVersion: version }, config: {},
+  const api = { pluginConfig: { irodoriExpressiveText: enabled, irodoriExpressionVersion: version, irodoriV5TagStyle: tagStyle }, config: {},
     runtime: { tts: supported ? { prepareSpeechPromptContext: prepare } : {}, agent: { session: { getSessionEntryAsync, getSessionEntry } } },
     logger: { warn }, on,
   } as unknown as OpenClawPluginApi;
@@ -48,6 +48,10 @@ describe("opt-in Irodori prompt hook", () => {
     expect((await f.run())?.appendSystemContext).toContain("👂:");
     f.prepare.mockResolvedValue({ ...ready, provider: "speech-cpp", model: "Irodori-TTS-v5-Small-MF" });
     expect((await f.run())?.appendSystemContext).toContain("<whisper>");
+  });
+  it("passes the configured v5 tag style to the guide", async () => {
+    expect((await fixture(true, true, 5, "scoped").run())?.appendSystemContext).toContain("[soft breathy sigh]<soft>");
+    expect((await fixture(true, true, 5, "nonsense").run())?.appendSystemContext).not.toContain("bare emotion tag");
   });
   it("does not read session state for a turn without a session key", async () => {
     const f = fixture(); expect(await f.run({ agentId: "main" })).toBeDefined();
