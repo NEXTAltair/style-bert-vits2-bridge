@@ -80,7 +80,11 @@ export function isIrodoriV5Id(id) {
     return /^(?:aratako\/)?irodori-tts-v5-small(?:-mf)?$/.test(id)
         || /^(?:aratako\/)?irodori-tts-v5-small(?:-mf)?-quantized(?:\/(?:int8-weight-only|int8-dynamic|int4-weight-only|float8-weight-only|float8-dynamic))?$/.test(id)
         || /^(?:[a-z0-9_-]+\/)?irodori-tts-v5-small(?:-mf|-sref)?-gguf$/.test(id)
-        || /^irodori-tts-(?:1\.3b(?:-mf)?-v5|v5-small(?:-mf)?)-(?:f16|f32|bf16|q8_0|q6_k|q5_k|q4_k)\.gguf$/.test(id);
+        || /^irodori-tts-(?:1\.3b(?:-mf)?-v5|v5-small(?:-mf)?)-(?:f16|f32|bf16|q8_0|q6_k|q5_k|q4_k)\.gguf$/.test(id)
+        // irodori-cpu's catalog names, and DeNA's PDD distillations of v5-Small
+        || /^irodori-tts-v5(?:-mf|-pdd[24])?(?::(?:q8_0|f16))?$/.test(id)
+        || /^(?:[a-z0-9_-]+\/)?irodori-tts-v5-small-pdd-[24]step(?:-gguf)?$/.test(id)
+        || /^irodori-tts-1\.3b-pdd-[24]step-v5-(?:f16|f32|bf16|q8_0|q6_k|q5_k|q4_k)\.gguf$/.test(id);
 }
 /** Match model identifiers, not arbitrary names containing "irodori". */
 export function isIrodoriModel(model) {
