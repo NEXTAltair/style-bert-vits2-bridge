@@ -4,8 +4,8 @@
 
 ### Added
 
-- `sbv2-bridge irodori tag-compare` reads the same lines with v5 tags layered step by step (no tags, a bare emotion tag, emotion + acting in one bracket with its sound, then the words in a scope tag, or the scope around everything) through a running speech API such as `scripts/irodori-cpu-server.py`, with the voice and seed fixed, and can join each scene's takes into one WAV. Scenes and hand-tagged lines can be supplied.
-- Plugin setting `irodoriV5TagStyle` (`basic` by default, `acting`, `scoped`, `wrapped`) makes the v5 expression guide ask for emotion with its acting and, if chosen, a scope tag, instead of a single tone tag.
+- `sbv2-bridge irodori tag-compare` reads the same lines with v5 tags layered step by step (no tags, a bare emotion tag, emotion + acting in one bracket with its sound, then the words in a scope tag) through a running speech API such as `scripts/irodori-cpu-server.py`, with the voice and seed fixed, and can join each scene's takes into one WAV. Scenes and hand-tagged lines can be supplied.
+- Plugin setting `irodoriV5TagStyle` (`basic` by default, `acting`, `scoped`) makes the v5 expression guide ask for emotion with its acting and, if chosen, a scope tag, instead of a single tone tag.
 
 ## 0.7.0 - 2026-12-17
 

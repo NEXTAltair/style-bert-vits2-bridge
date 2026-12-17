@@ -553,7 +553,6 @@ class TagCompareTests(unittest.TestCase):
             "emotion": "[sad]ごめんね。",
             "acting": "[sad, trembling, hesitant][soft breathy sigh]ごめんね。",
             "scoped": "[sad, trembling, hesitant][soft breathy sigh]<soft>ごめんね。</soft>",
-            "wrapped": "<soft>[sad, trembling, hesitant][soft breathy sigh]ごめんね。</soft>",
         })
         for raw in workflow.TAG_SCENES:
             workflow.read_tag_scene(raw, 1)
