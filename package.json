@@ -1,6 +1,6 @@
 {
   "name": "style-bert-vits2-bridge",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "packageManager": "pnpm@12.4.2",
   "description": "Local speech and voice-production bridge for Irodori-TTS (irodori-cpu, speech.cpp, Irodori server) and Style-Bert-VITS2.",
   "type": "module",
