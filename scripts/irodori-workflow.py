@@ -683,7 +683,7 @@ def audition(args) -> dict:
 
 # v5 tag layering: the same line read with progressively richer tags, so the difference
 # between a bare emotion tag and emotion + acting + a scope tag can be heard.
-TAG_STYLES = ("plain", "emotion", "acting", "scoped", "wrapped")
+TAG_STYLES = ("plain", "emotion", "acting", "scoped")
 V5_SCOPE_TAGS = ("whisper", "emphasis", "soft", "fast", "slow", "stress", "forceful")
 TAG_SCENES = [
     {"name": "joy", "text": "ほんとに？やった、ずっと待ってたんだよ！", "emotion": "cheerful",
@@ -754,9 +754,8 @@ def tag_variant(scene: dict, style: str) -> str:
     if style == "acting":
         return lead + before + text + after
     if style == "scoped":   # tags outside, the spoken words inside the scope
+        # Wrapping the bracket tags inside the scope as well sounded the same (2026-12-18, v5-PDD4).
         return lead + before + open_tag + text + close_tag + after
-    if style == "wrapped":  # the scope around the tags and the words
-        return open_tag + lead + before + text + after + close_tag
     raise ValueError(f"Unknown tag style: {style}")
 
 
@@ -1047,7 +1046,7 @@ def main(argv=None) -> int:
         sub = commands.add_parser(command)
         if command == "tag-compare":
             sub.description = ("Read each scene with v5 tags layered step by step (plain, emotion, acting, "
-                               "scoped, wrapped) through a running speech API, with the voice and seed fixed.")
+                               "scoped) through a running speech API, with the voice and seed fixed.")
             sub.add_argument("--store", default=str(DEFAULT_STORE))
             sub.add_argument("--json", action="store_true", help=argparse.SUPPRESS)
             sub.add_argument("--base-url", default="http://127.0.0.1:8767",

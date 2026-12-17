@@ -94,17 +94,15 @@ export function isIrodoriModel(model) {
     return IRODORI_ALIAS.test(id) || IRODORI_V4_ID.test(id) || IRODORI_V4_GGUF.test(id) || isIrodoriV5Id(id);
 }
 /** How the v5 guide asks for emotion: a bare tone tag, tone + acting, or tone + acting in a scope. */
-export const IRODORI_V5_TAG_STYLES = ["basic", "acting", "scoped", "wrapped"];
+export const IRODORI_V5_TAG_STYLES = ["basic", "acting", "scoped"];
 export function readIrodoriV5TagStyle(value) {
     return IRODORI_V5_TAG_STYLES.includes(value) ? value : "basic";
 }
 const V5_ACTING_GUIDE = [
     "For an emotional line, do not use a bare emotion tag such as [sad]: it tends to sound flat and robotic. Put the emotion together with the acting it implies in one bracket, e.g. [sad, trembling, hesitant], [cheerful, upbeat, breathless], [angry, firm, strained], [shy, flustered, hesitant], [weary, breathy, drawn-out], and add the sound that goes with it where it happens, e.g. [soft breathy sigh], [soft breathy giggle], [sharp inhale], [sobbing].",
 ];
-const V5_SCOPE_GUIDE = {
-    scoped: "Then wrap the emotional words in the scope tag that fits the acting: <soft> for gentle or sad, <whisper> for secrets, <slow> for weary or solemn, <fast> for excited or flustered, <forceful> only for shouting. Keep the bracket tags before the scope, e.g. [sad, trembling, hesitant][soft breathy sigh]<soft>ごめんね。もう、会えないんだ。</soft>",
-    wrapped: "Then wrap the emotional span, bracket tags included, in the scope tag that fits the acting: <soft> for gentle or sad, <whisper> for secrets, <slow> for weary or solemn, <fast> for excited or flustered, <forceful> only for shouting, e.g. <soft>[sad, trembling, hesitant][soft breathy sigh]ごめんね。もう、会えないんだ。</soft>",
-};
+// Whether the scope also wraps the bracket tags made no audible difference, so one form is taught.
+const V5_SCOPE_GUIDE = "Then wrap the emotional words in the scope tag that fits the acting: <soft> for gentle or sad, <whisper> for secrets, <slow> for weary or solemn, <fast> for excited or flustered, <forceful> only for shouting. Keep the bracket tags before the scope, e.g. [sad, trembling, hesitant][soft breathy sigh]<soft>ごめんね。もう、会えないんだ。</soft>";
 /** Pure prompt builder: host owns routing, preferences and delivery eligibility. */
 export function buildIrodoriExpressionPrompt(context) {
     if (!context.allowText || !context.speechEligible || context.auto === "off")
@@ -139,7 +137,7 @@ export function buildIrodoriExpressionPrompt(context) {
             "Use short lowercase English descriptions. A delivery tag colors the following words; put an event such as [soft breathy giggle] or [pause] exactly where it should occur. Use tags sparingly, never stuff them in or duplicate user-supplied tags.",
             ...(context.v5TagStyle && context.v5TagStyle !== "basic" ? [
                 ...V5_ACTING_GUIDE,
-                ...(context.v5TagStyle === "acting" ? [] : [V5_SCOPE_GUIDE[context.v5TagStyle]]),
+                ...(context.v5TagStyle === "acting" ? [] : [V5_SCOPE_GUIDE]),
                 "Neutral, informational sentences stay untagged or take one calm delivery tag; save the layered acting for lines that carry feeling.",
             ] : []),
             "Frequent free-form tag examples (not a closed vocabulary):",

@@ -74,7 +74,7 @@ speech.cppで作った `voice.gguf` はそのまま読める（モデルがv5に
 }
 ```
 
-表現ガイドを使う場合はプラグイン設定 `irodoriExpressionVersion: 5` も指定する。感情タグだけで棒読みになる場合は、`sbv2-bridge irodori tag-compare --join` で、同じ声・seedのまま「無タグ / 感情タグだけ / 感情+演技タグ / さらに範囲タグ」を聞き比べ、良かった書き方を `irodoriV5TagStyle` (`basic` / `acting` / `scoped` / `wrapped`) で表現ガイドへ反映できる ([v5タグ制御](skills/irodori-production/references/v5-tag-controls.md#感情は演技タグと範囲タグを重ねて聞き比べる))。常駐はsystemdのuser serviceの `ExecStart` に上のコマンドを絶対パスで書く。
+表現ガイドを使う場合はプラグイン設定 `irodoriExpressionVersion: 5` も指定する。感情タグだけで棒読みになる場合は、`sbv2-bridge irodori tag-compare --join` で、同じ声・seedのまま「無タグ / 感情タグだけ / 感情+演技タグ / さらに範囲タグ」を聞き比べ、良かった書き方を `irodoriV5TagStyle` (`basic` / `acting` / `scoped`) で表現ガイドへ反映できる ([v5タグ制御](skills/irodori-production/references/v5-tag-controls.md#感情は演技タグと範囲タグを重ねて聞き比べる))。常駐はsystemdのuser serviceの `ExecStart` に上のコマンドを絶対パスで書く。
 
 ### Irodori-TTS v5 Server
 

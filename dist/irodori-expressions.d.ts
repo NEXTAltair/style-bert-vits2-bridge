@@ -26,7 +26,7 @@ export declare function isIrodoriV5Id(id: string): boolean;
 /** Match model identifiers, not arbitrary names containing "irodori". */
 export declare function isIrodoriModel(model: unknown): boolean;
 /** How the v5 guide asks for emotion: a bare tone tag, tone + acting, or tone + acting in a scope. */
-export declare const IRODORI_V5_TAG_STYLES: readonly ["basic", "acting", "scoped", "wrapped"];
+export declare const IRODORI_V5_TAG_STYLES: readonly ["basic", "acting", "scoped"];
 export type IrodoriV5TagStyle = (typeof IRODORI_V5_TAG_STYLES)[number];
 export declare function readIrodoriV5TagStyle(value: unknown): IrodoriV5TagStyle;
 export type IrodoriExpressionContext = {

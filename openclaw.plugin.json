@@ -22,8 +22,8 @@
         "description": "Expression syntax for the Irodori server provider. Select 5 only for a v5 server. It also applies to speech-cpp when the model is an explicit Irodori v5 ID (irodori-cpu); v4 models keep emoji."
       },
       "irodoriV5TagStyle": {
-        "type": "string", "enum": ["basic", "acting", "scoped", "wrapped"], "default": "basic",
-        "description": "How the v5 expression guide asks for emotion. basic: one tone tag. acting: emotion and its acting in one bracket plus matching sounds. scoped: acting, then the words in a scope tag. wrapped: the scope tag around the bracket tags and the words. Compare them first with `sbv2-bridge irodori tag-compare`."
+        "type": "string", "enum": ["basic", "acting", "scoped"], "default": "basic",
+        "description": "How the v5 expression guide asks for emotion. basic: one tone tag. acting: emotion and its acting in one bracket plus matching sounds. scoped: acting, then the words in a scope tag. Compare them first with `sbv2-bridge irodori tag-compare`."
       },
       "irodoriExpressiveText": {
         "type": "boolean",
@@ -97,7 +97,7 @@
     },
     "irodoriV5TagStyle": {
       "label": "Irodori v5の感情タグの付け方",
-      "help": "basicは文頭のトーンタグ1つ。actingは感情と演技を同じ[]に並べ、ため息や笑いも足す。scopedはさらに台詞を<soft>などの範囲タグで囲む。wrappedは[]タグごと範囲タグで囲む。先に `sbv2-bridge irodori tag-compare` で聞き比べてから選ぶ。"
+      "help": "basicは文頭のトーンタグ1つ。actingは感情と演技を同じ[]に並べ、ため息や笑いも足す。scopedはさらに台詞を<soft>などの範囲タグで囲む。先に `sbv2-bridge irodori tag-compare` で聞き比べてから選ぶ。"
     },
     "irodoriExpressiveText": {
       "label": "Irodori表現付き読み上げ本文",

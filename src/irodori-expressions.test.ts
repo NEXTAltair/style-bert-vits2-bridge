@@ -101,10 +101,10 @@ describe("Irodori expression catalog", () => {
     expect(acting).toContain("[sad, trembling, hesitant]");
     expect(acting).not.toContain("Then wrap");
     expect(buildIrodoriExpressionPrompt({ ...v5, v5TagStyle: "scoped" })).toContain("[soft breathy sigh]<soft>");
-    expect(buildIrodoriExpressionPrompt({ ...v5, v5TagStyle: "wrapped" })).toContain("<soft>[sad, trembling, hesitant]");
     // v4 keeps the emoji guide whatever the v5 style says.
     expect(buildIrodoriExpressionPrompt({ ...context, v5TagStyle: "scoped" })).not.toContain("bare emotion tag");
-    expect(readIrodoriV5TagStyle("wrapped")).toBe("wrapped");
+    expect(readIrodoriV5TagStyle("scoped")).toBe("scoped");
+    expect(readIrodoriV5TagStyle("wrapped")).toBe("basic");
     expect(readIrodoriV5TagStyle("loud")).toBe("basic");
     expect(readIrodoriV5TagStyle(undefined)).toBe("basic");
   });
