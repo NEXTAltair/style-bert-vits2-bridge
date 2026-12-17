@@ -17,6 +17,7 @@ import subprocess
 import sys
 import time
 import uuid
+import urllib.error
 import urllib.parse
 import urllib.request
 import wave
@@ -680,6 +681,196 @@ def audition(args) -> dict:
     return {"manifestPath": str(dest / "audition.json"), **receipt}
 
 
+# v5 tag layering: the same line read with progressively richer tags, so the difference
+# between a bare emotion tag and emotion + acting + a scope tag can be heard.
+TAG_STYLES = ("plain", "emotion", "acting", "scoped", "wrapped")
+V5_SCOPE_TAGS = ("whisper", "emphasis", "soft", "fast", "slow", "stress", "forceful")
+TAG_SCENES = [
+    {"name": "joy", "text": "ほんとに？やった、ずっと待ってたんだよ！", "emotion": "cheerful",
+     "acting": ["upbeat", "breathless"], "after": "soft breathy giggle", "scope": "fast"},
+    {"name": "sad", "text": "ごめんね。もう、会えないんだ。", "emotion": "sad",
+     "acting": ["trembling", "hesitant"], "before": "soft breathy sigh", "scope": "soft"},
+    {"name": "angry", "text": "何度言ったら分かるの。いい加減にして！", "emotion": "angry",
+     "acting": ["firm", "strained"], "before": "sharp inhale", "scope": "forceful"},
+    {"name": "shy", "text": "べ、別に、きみのためにやったわけじゃないから。", "emotion": "shy",
+     "acting": ["flustered", "hesitant"], "after": "soft breathy chuckle", "scope": "fast"},
+    {"name": "secret", "text": "ねえ、これ、まだ誰にも言ってないんだけど。", "emotion": "playful",
+     "acting": ["teasing", "hushed"], "after": "soft breathy giggle", "scope": "whisper"},
+    {"name": "weary", "text": "はあ。今日はもう、何もしたくない。", "emotion": "weary",
+     "acting": ["breathy", "drawn-out"], "before": "breathy sigh", "scope": "slow"},
+]
+TAG_DESCRIPTION = re.compile(r"^[a-z][a-z -]*[a-z]$")
+
+
+def _tag_words(value, field: str) -> str:
+    if not isinstance(value, str) or not TAG_DESCRIPTION.match(value.strip()):
+        raise ValueError(f"Scene {field} must be a short lowercase English description: {value!r}")
+    return value.strip()
+
+
+def read_tag_scene(raw, index: int) -> dict:
+    if not isinstance(raw, dict):
+        raise ValueError(f"Scene {index} must be a JSON object")
+    text = raw.get("text")
+    if not isinstance(text, str) or not text.strip() or re.search(r"[\[\]<>]", text):
+        raise ValueError(f"Scene {index} needs plain text without [tags] or <scopes>; the styles add them")
+    acting = raw.get("acting", [])
+    if isinstance(acting, str):
+        acting = [part for part in acting.split(",") if part.strip()]
+    if not isinstance(acting, list):
+        raise ValueError(f"Scene {index} acting must be a list or comma-separated string")
+    scope = raw.get("scope")
+    if scope not in V5_SCOPE_TAGS:
+        raise ValueError(f"Scene {index} scope must be one of {', '.join(V5_SCOPE_TAGS)}")
+    scene = {"name": safe_name(str(raw.get("name") or f"scene{index}")), "text": text.strip(),
+             "emotion": _tag_words(raw.get("emotion"), "emotion"),
+             "acting": [_tag_words(item, "acting") for item in acting], "scope": scope}
+    for field in ("before", "after"):
+        if raw.get(field) is not None:
+            scene[field] = _tag_words(raw[field], field)
+    return scene
+
+
+def read_tag_scenes(file: str) -> list[dict]:
+    content = Path(file).expanduser().read_text(encoding="utf-8")
+    stripped = content.lstrip()
+    rows = json.loads(stripped) if stripped.startswith("[") else [json.loads(line) for line in content.splitlines() if line.strip()]
+    if not isinstance(rows, list) or not rows:
+        raise ValueError("Scenes file needs a JSON array or JSONL rows")
+    return [read_tag_scene(row, index) for index, row in enumerate(rows, 1)]
+
+
+def tag_variant(scene: dict, style: str) -> str:
+    """The scene's line with one layering style; `plain` and `emotion` are the baselines."""
+    text = scene["text"]
+    if style == "plain":
+        return text
+    if style == "emotion":
+        return f"[{scene['emotion']}]{text}"
+    lead = "[" + ", ".join([scene["emotion"], *scene["acting"]]) + "]"
+    before = f"[{scene['before']}]" if scene.get("before") else ""
+    after = f"[{scene['after']}]" if scene.get("after") else ""
+    open_tag, close_tag = f"<{scene['scope']}>", f"</{scene['scope']}>"
+    if style == "acting":
+        return lead + before + text + after
+    if style == "scoped":   # tags outside, the spoken words inside the scope
+        return lead + before + open_tag + text + close_tag + after
+    if style == "wrapped":  # the scope around the tags and the words
+        return open_tag + lead + before + text + after + close_tag
+    raise ValueError(f"Unknown tag style: {style}")
+
+
+def speech_api_root(base_url: str) -> str:
+    root = base_url.rstrip("/")
+    return root[:-3] if root.endswith("/v1") else root
+
+
+def _http_json(url: str, timeout: float, body: dict | None = None):
+    data = None if body is None else json.dumps(body, ensure_ascii=False).encode("utf-8")
+    request = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"} if data else {})
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            return response.headers.get("Content-Type", ""), response.read()
+    except urllib.error.HTTPError as error:
+        detail = error.read().decode("utf-8", "replace")[:300]
+        raise ValueError(f"{url} answered {error.code}: {detail}") from None
+
+
+def served_model(root: str, timeout: float) -> tuple[str | None, list[str]]:
+    _, payload = _http_json(f"{root}/v1/models", timeout)
+    models = json.loads(payload).get("data") or []
+    if not models:
+        return None, []
+    voices = [voice.get("name") for voice in (models[0].get("speech") or {}).get("voices", []) if voice.get("name")]
+    return models[0].get("id"), voices
+
+
+def join_wavs(files: list[Path], dest: Path, gap_seconds: float = 0.7) -> None:
+    params, frames = None, []
+    for file in files:
+        with wave.open(str(file), "rb") as audio:
+            current = (audio.getnchannels(), audio.getsampwidth(), audio.getframerate())
+            if params and current != params:
+                raise ValueError(f"Cannot join WAVs with different formats: {file}")
+            params = current
+            frames.append(audio.readframes(audio.getnframes()))
+    channels, width, rate = params
+    silence = b"\0" * (int(rate * gap_seconds) * channels * width)
+    with dest.open("xb") as stream, wave.open(stream, "wb") as out:
+        out.setnchannels(channels)
+        out.setsampwidth(width)
+        out.setframerate(rate)
+        out.writeframes(silence.join(frames))
+
+
+def tag_compare(args) -> dict:
+    """Synthesize each scene in several v5 tag styles through a running speech API."""
+    styles = [style.strip() for style in args.styles.split(",") if style.strip()]
+    if not styles or any(style not in TAG_STYLES for style in styles):
+        raise ValueError(f"--styles takes a comma-separated subset of {','.join(TAG_STYLES)}")
+    scenes = read_tag_scenes(args.scenes) if args.scenes else [read_tag_scene(s, i) for i, s in enumerate(TAG_SCENES, 1)]
+    extra = json.loads(args.request_json) if args.request_json else {}
+    if not isinstance(extra, dict) or {"input", "voice", "model"} & extra.keys():
+        raise ValueError("--request-json must be an object without input, voice or model")
+    root = speech_api_root(args.base_url)
+    model, voice = args.model, args.voice
+    dest = job_dir(args, "tag-compare")
+    samples, joined = [], []
+    for number, scene in enumerate(scenes, 1):
+        for style in styles:
+            sample_id = f"{number:02d}-{scene['name']}-{style}"
+            samples.append({"id": sample_id, "scene": scene["name"], "style": style, "plainText": scene["text"],
+                            "text": tag_variant(scene, style), "seed": args.seed,
+                            "path": str(dest / f"{sample_id}.wav"), "decision": "pending"})
+    for number, line in enumerate(args.line or [], 1):
+        sample_id = f"custom-{number:02d}"
+        samples.append({"id": sample_id, "scene": "custom", "style": "custom", "plainText": None, "text": line,
+                        "seed": args.seed, "path": str(dest / f"{sample_id}.wav"), "decision": "pending"})
+    plan = {"operation": "tag-compare", "outputDir": str(dest), "endpoint": f"{root}/v1/audio/speech",
+            "model": model, "voice": voice, "styles": styles, "request": extra, "samples": samples,
+            "listenOrder": "Within a scene the text, voice and seed are fixed; only the tags change."}
+    if args.plan:
+        return plan
+    if not model or not voice:
+        served, voices = served_model(root, args.timeout)
+        model = model or served
+        voice = voice or (voices[0] if voices else None)
+        if not voice:
+            raise ValueError("The server lists no voice; pass --voice")
+    plan.update(model=model, voice=voice)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.mkdir()
+    receipt = {**plan, "state": "running"}
+    try:
+        for sample in samples:
+            body = {**extra, "input": sample["text"], "voice": voice, "response_format": "wav", "seed": args.seed}
+            if model:
+                body["model"] = model
+            started = time.monotonic()
+            kind, audio = _http_json(plan["endpoint"], args.timeout, body)
+            if not audio.startswith(b"RIFF"):
+                raise ValueError(f"{sample['id']}: expected WAV, got {kind or 'unknown content'}")
+            output = Path(sample["path"])
+            with output.open("xb") as stream:
+                stream.write(audio)
+            sample.update(seconds=round(wav_seconds(output), 3), synthesisSeconds=round(time.monotonic() - started, 2),
+                          sha256=digest(output))
+        if args.join:
+            for scene in dict.fromkeys(sample["scene"] for sample in samples if sample["scene"] != "custom"):
+                parts = [s for s in samples if s["scene"] == scene]
+                file = dest / f"{parts[0]['id'].rsplit('-', 1)[0]}-all.wav"
+                join_wavs([Path(s["path"]) for s in parts], file)
+                joined.append({"scene": scene, "order": [s["style"] for s in parts], "path": str(file)})
+            receipt["joined"] = joined
+        receipt["state"] = "succeeded"
+    except BaseException as error:
+        receipt.update(state="failed", firstError=str(error) or type(error).__name__)
+        raise
+    finally:
+        save_new(dest / "tag-compare.json", receipt)
+    return {"manifestPath": str(dest / "tag-compare.json"), **receipt}
+
+
 def transcript_map(file: str | None) -> dict[str, str]:
     result = {}
     if file:
@@ -852,8 +1043,27 @@ def note(args) -> dict:
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    for command in ("status", "create", "tune", "inspect", "list", "audition", "train", "export", "note"):
+    for command in ("status", "create", "tune", "inspect", "list", "audition", "tag-compare", "train", "export", "note"):
         sub = commands.add_parser(command)
+        if command == "tag-compare":
+            sub.description = ("Read each scene with v5 tags layered step by step (plain, emotion, acting, "
+                               "scoped, wrapped) through a running speech API, with the voice and seed fixed.")
+            sub.add_argument("--store", default=str(DEFAULT_STORE))
+            sub.add_argument("--json", action="store_true", help=argparse.SUPPRESS)
+            sub.add_argument("--base-url", default="http://127.0.0.1:8767",
+                             help="irodori-cpu-server.py, speech.cpp or Irodori server root or /v1 URL")
+            sub.add_argument("--voice", help="registered voice (default: the first one the server lists)")
+            sub.add_argument("--model", help="model id to send (default: the one the server lists)")
+            sub.add_argument("--scenes", help="JSON array or JSONL: text, emotion, acting, scope, optional before/after/name")
+            sub.add_argument("--line", action="append", help="extra hand-tagged line sent as is; repeatable")
+            sub.add_argument("--styles", default=",".join(TAG_STYLES), help=f"subset of {','.join(TAG_STYLES)}")
+            sub.add_argument("--request-json", help='extra request fields, e.g. {"instructions": "..."}')
+            sub.add_argument("--seed", type=int, default=42)
+            sub.add_argument("--timeout", type=float, default=300.0, help="seconds per request")
+            sub.add_argument("--join", action="store_true", help="also write one WAV per scene with the styles in order")
+            sub.add_argument("--output-dir")
+            sub.add_argument("--plan", action="store_true", help="Show the tagged texts without synthesizing")
+            continue
         sub.add_argument("--store", default=str(DEFAULT_STORE))
         sub.add_argument("--json", action="store_true", help="Output is always JSON; retained for CLI consistency")
         if command in {"status", "audition", "train"}:
@@ -922,7 +1132,8 @@ def main(argv=None) -> int:
         elif args.command == "list":
             result = {"profiles": [str(file) for file in sorted((Path(args.store).expanduser() / "voices").glob("*/profile.json"))]}
         else:
-            result = {"create": ingest, "tune": tune, "audition": audition, "train": training, "export": export_config, "note": note}[args.command](args)
+            result = {"create": ingest, "tune": tune, "audition": audition, "tag-compare": tag_compare,
+                      "train": training, "export": export_config, "note": note}[args.command](args)
         print(json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False))
         return 0
     except (Exception, KeyboardInterrupt) as error:

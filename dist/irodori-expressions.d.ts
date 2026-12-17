@@ -25,6 +25,10 @@ export declare const IRODORI_V5_SCOPES: {
 export declare function isIrodoriV5Id(id: string): boolean;
 /** Match model identifiers, not arbitrary names containing "irodori". */
 export declare function isIrodoriModel(model: unknown): boolean;
+/** How the v5 guide asks for emotion: a bare tone tag, tone + acting, or tone + acting in a scope. */
+export declare const IRODORI_V5_TAG_STYLES: readonly ["basic", "acting", "scoped", "wrapped"];
+export type IrodoriV5TagStyle = (typeof IRODORI_V5_TAG_STYLES)[number];
+export declare function readIrodoriV5TagStyle(value: unknown): IrodoriV5TagStyle;
 export type IrodoriExpressionContext = {
     provider: string;
     model?: string;
@@ -35,6 +39,8 @@ export type IrodoriExpressionContext = {
     speechEligible: boolean;
     structuredDelivery?: boolean;
     expressionVersion?: 4 | 5;
+    /** v5 only; "basic" keeps the single-tone-tag guidance. */
+    v5TagStyle?: IrodoriV5TagStyle;
 };
 /** Pure prompt builder: host owns routing, preferences and delivery eligibility. */
 export declare function buildIrodoriExpressionPrompt(context: IrodoriExpressionContext): string | undefined;

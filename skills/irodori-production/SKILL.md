@@ -60,13 +60,13 @@ python3 <plugin-root>/scripts/irodori-workflow.py status --irodori-root <Irodori
 providerと実際のcheckpointを先に確認する。注釈は `text` / APIの `input` に入れる。表示本文や `voice`、SBV2の `style` には入れない。自動読み上げのON/OFF、声、基盤、seedを勝手に変更しない。
 
 - **v4/v4.1 / 対応するspeech.cppのv4モデル**: [絵文字対応表](references/emoji-controls.md) の45種から選ぶ。まず台詞と同じ行に1個置く。未知の11種の意味は推測しない。
-- **v5**: [頻出タグと7種の範囲タグ](references/v5-tag-controls.md) を使う。無タグだと平坦になりやすいので、表現が必要なら文頭にトーンタグを1つ置く。v5では絵文字が制御トークンにならない。範囲タグは必ず閉じ、タグを詰め込みすぎない。
+- **v5**: [頻出タグと7種の範囲タグ](references/v5-tag-controls.md) を使う。無タグだと平坦になりやすいので、表現が必要なら文頭にトーンタグを1つ置く。感情タグだけで棒読みになるときは、演技タグ・範囲タグを重ねた書き方を `tag-compare` で聞き比べる (同じ節)。v5では絵文字が制御トークンにならない。範囲タグは必ず閉じ、タグを詰め込みすぎない。
 
 v5のVoice Design (`create --version 5 --no-ref --voice-caption …`)、Continuation (`audition --original-text … --continuation-wav …` または `--continuation-latent`)、CFG、学習の具体例は [workflow.md](references/workflow.md)。参照音声・話者埋め込みとVoice captionは併用できない。
 
 ## 表現付き本文の自動生成
 
-表示文とは別に表現注釈付きの読み上げ本文を自動生成する機能は、plugin設定 `irodoriExpressiveText` でopt-inする。ホストの `prepareSpeechPromptContext` APIとprompt hook権限が必要で、旧hostでは警告して機能だけ無効になる。既定はv4の絵文字。公式v5サーバーでは `irodoriExpressionVersion: 5` を明示するとv5タグを案内する。API側のバージョン指定とは独立。Qwen用ト書きは対象外。
+表示文とは別に表現注釈付きの読み上げ本文を自動生成する機能は、plugin設定 `irodoriExpressiveText` でopt-inする。ホストの `prepareSpeechPromptContext` APIとprompt hook権限が必要で、旧hostでは警告して機能だけ無効になる。既定はv4の絵文字。公式v5サーバーでは `irodoriExpressionVersion: 5` を明示するとv5タグを案内する。感情の付け方は `irodoriV5TagStyle` で選ぶ。API側のバージョン指定とは独立。Qwen用ト書きは対象外。
 
 [有効化・適用条件・制約](references/expressive-speech.md) を読み、TTSのON/OFFや本番の声を勝手に変えない。ガイド追加、音声用本文の生成、APIへの到達、聴感の改善を別々に検証する。
 

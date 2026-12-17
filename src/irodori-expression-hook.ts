@@ -1,5 +1,5 @@
 import type { OpenClawPluginApi } from "openclaw/plugin-sdk/plugin-entry";
-import { buildIrodoriExpressionPrompt, isIrodoriV5Id, type IrodoriExpressionContext } from "./irodori-expressions.js";
+import { buildIrodoriExpressionPrompt, isIrodoriV5Id, readIrodoriV5TagStyle, type IrodoriExpressionContext } from "./irodori-expressions.js";
 
 function readContext(value: unknown): IrodoriExpressionContext | undefined {
   if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
@@ -53,6 +53,7 @@ export function registerIrodoriExpressionHook(api: OpenClawPluginApi): void {
         // speech-cpp follows the served model: v4 IDs keep emoji even when 5 is selected.
         expressionVersion: api.pluginConfig?.irodoriExpressionVersion === 5
           && (context.provider === "irodori" || isIrodoriV5Id(context.model?.trim().toLowerCase() ?? "")) ? 5 : 4,
+        v5TagStyle: readIrodoriV5TagStyle(api.pluginConfig?.irodoriV5TagStyle),
       });
       return hint ? { appendSystemContext: hint } : undefined;
     } catch {

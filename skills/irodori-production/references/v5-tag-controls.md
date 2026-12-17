@@ -45,6 +45,20 @@ status: active
 [serious]大切なのは、順番です。
 ```
 
+## 感情は演技タグと範囲タグを重ねて聞き比べる
+
+`[sad]` のような感情タグだけだと棒読み・ロボット調になりやすい、という利用者の報告がある (v5-Small系、2026-12)。感情に伴う演技を同じ角括弧に並べ (`[sad, trembling, hesitant]`)、合う音 (`[soft breathy sigh]`) を足し、台詞を範囲タグで囲むとしっかり演技する、という。範囲タグを角括弧の後に置くか、角括弧ごと囲むかは報告からは決まらない。声とモデルで効き方が変わるので、まず `tag-compare` で同じ声・同じseedのまま聞き比べる。
+
+```text
+sbv2-bridge irodori tag-compare --join                  # irodori-cpu-server.py (127.0.0.1:8767) の最初の声で6場面×5通り
+sbv2-bridge irodori tag-compare --plan                  # 送る本文だけ見る
+sbv2-bridge irodori tag-compare --scenes scenes.jsonl --line '[sad]<soft>手書きの行</soft>'
+```
+
+各場面は `plain` (無タグ) → `emotion` (`[sad]`) → `acting` (`[sad, trembling, hesitant][soft breathy sigh]`) → `scoped` (`…[soft breathy sigh]<soft>台詞</soft>`) → `wrapped` (`<soft>[sad, …][soft breathy sigh]台詞</soft>`) の順。`--join` で場面ごとにこの順でつないだ `NN-場面-all.wav` も作る。場面ファイルは `text` (タグなし)、`emotion`、`acting`、`scope` (7種のどれか)、任意の `before` / `after` (台詞の前後の音)、`name` をJSON配列かJSONLで書く。公式サーバーには `--base-url http://127.0.0.1:8088`、irodori-cpuの話し方指示は `--request-json '{"instructions": "..."}'`。結果は `tag-compare.json` に残り、`irodori note` で試聴メモを付けられる。
+
+聞いて良かった書き方は、plugin設定 `irodoriV5TagStyle` (`basic` / `acting` / `scoped` / `wrapped`) で表現ガイドへ反映する。既定の `basic` は文頭のトーンタグ1つのまま。参照音声に基本的な演技 (笑い、ため息、囁き、怒り声など) を一通り含めると、さらに演技が乗りやすいという報告もある。参照の差し替えは声の同一性にも効くので、別プロファイルで試す。
+
 Style captionは発話全体の話し方、Voice captionは参照なしで話者を作る指定。タグは本文内の局所指示に使う。RFモデルは `cfg_scale_tag` でタグの強さを調整できる。MeanFlowは推論時CFGを使わない。試聴・設定は [workflow.md](workflow.md) を参照。
 
 一次資料: [公式推論ガイド (2cb61fb)](https://github.com/Aratako/Irodori-TTS/blob/2cb61fb/docs/inference.md)、[頻出タグCSV (2cb61fb)](https://github.com/Aratako/Irodori-TTS/blob/2cb61fb/docs/tags.csv)、[v5-Smallモデルカード](https://huggingface.co/Aratako/Irodori-TTS-v5-Small)。
