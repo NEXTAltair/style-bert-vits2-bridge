@@ -50,6 +50,9 @@ describe("Irodori expression catalog", () => {
     "Irodori-TTS-1.3B-v5-Q8_0.gguf", "Irodori-TTS-1.3B-v5-Q6_K.gguf",
     "Irodori-TTS-1.3B-v5-Q5_K.gguf", "Irodori-TTS-1.3B-v5-Q4_K.gguf",
     "irodori-tts-v5-small-q8_0.gguf", "Irodori-TTS-v5-Small-MF-BF16.gguf",
+    "irodori-tts-v5", "irodori-tts-v5-mf", "irodori-tts-v5-pdd4", "irodori-tts-v5-pdd2", "irodori-tts-v5-pdd4:f16",
+    "dena-ai/Irodori-TTS-v5-Small-PDD-4step", "dena-ai/Irodori-TTS-v5-Small-PDD-2step",
+    "sakasegawa/Irodori-TTS-v5-Small-PDD-4step-GGUF", "Irodori-TTS-1.3B-PDD-4step-v5-Q8_0.gguf",
   ])("recognizes v5 model %s without enabling v4 emoji on it", (model) => {
     expect(isIrodoriModel(model)).toBe(true);
     expect(buildIrodoriExpressionPrompt({ ...context, model, expressionVersion: 5 })).toContain("[calm, matter-of-fact]");
@@ -59,7 +62,8 @@ describe("Irodori expression catalog", () => {
   });
 
   it.each([undefined, "", "qwen3-tts-1.7b", "qwen-irodori-tts", "other", "irodori-tts-unknown", "Irodori-TTS-v99-Small", "Aratako/Irodori-TTS-v5-Small-Quantized/garbage",
-    "bad/irodori-tts-v5-small", "Irodori-TTS-1.3B-v5-F16.gguf.json", "Irodori-TTS-v5-Smallish"])("fails closed for unknown speech.cpp model %s", (model) => {
+    "bad/irodori-tts-v5-small", "Irodori-TTS-1.3B-v5-F16.gguf.json", "Irodori-TTS-v5-Smallish",
+    "irodori-tts-v5-pdd3", "dena-ai/Irodori-TTS-v4.1-Small-PDD-4step"])("fails closed for unknown speech.cpp model %s", (model) => {
     expect(isIrodoriModel(model)).toBe(false);
     expect(buildIrodoriExpressionPrompt({ ...context, provider: "speech-cpp", model })).toBeUndefined();
   });

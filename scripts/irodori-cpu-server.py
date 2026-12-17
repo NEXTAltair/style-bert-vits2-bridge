@@ -13,7 +13,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 CHUNK_CHARS = 120          # keeps each worker request well under its 60 s / 256 token limits
 CHUNK_TIMEOUT_S = 90
 MAX_BODY_BYTES = 1 << 20
-OPTIONS = ('seed', 'language', 'instructions', 'speed', 'steps', 'seconds', 'duration_scale')
+OPTIONS = ('seed', 'language', 'instructions', 'speed', 'steps', 'seconds', 'duration_scale', 'codec_decoder')
 SCOPE = re.compile(r'<(/?)[a-z]+>')
 TOKEN = re.compile(r'\[[^\]\n]*\]|.', re.DOTALL)   # a [tag] or one character
 
@@ -98,8 +98,10 @@ class Worker:
                 timer.cancel()
 
 
-def build_server(worker, voices, port, seed=None):
+def build_server(worker, voices, port, seed=None, codec_decoder=None):
     defaults = {} if seed is None else {'seed': seed}
+    if codec_decoder:
+        defaults['codec_decoder'] = codec_decoder
 
     class Handler(BaseHTTPRequestHandler):
         def reply(self, status, body, kind='application/json'):
@@ -171,6 +173,8 @@ def parse_args(argv=None):
     parser.add_argument('--threads', type=int, help='default: irodori-cpu chooses')
     parser.add_argument('--port', type=int, default=8767)
     parser.add_argument('--seed', type=int, help='seed for requests that do not give one')
+    parser.add_argument('--codec-decoder', help='codec decoder for requests that do not give one; '
+                        'the PDD models also hold w768-48k and w384-48k')
     parser.add_argument('--binary', default=os.path.expanduser('~/.local/bin/irodori-cpu'))
     args = parser.parse_args(argv)
     voices = {}
@@ -197,8 +201,8 @@ def main(argv=None):
     args = parse_args(argv)
     worker = Worker(worker_command(args))
     names = list(args.voice)
-    worker.synthesize('起動しました。', names[0], {})  # warm up before accepting requests
-    server = build_server(worker, names, args.port, args.seed)
+    worker.synthesize('起動しました。', names[0], {'codec_decoder': args.codec_decoder} if args.codec_decoder else {})  # warm up before accepting requests
+    server = build_server(worker, names, args.port, args.seed, args.codec_decoder)
     print(f'listening on 127.0.0.1:{args.port} ({worker.model}, voices {", ".join(names)}, '
           f'{args.precision})', flush=True)
     server.serve_forever()
